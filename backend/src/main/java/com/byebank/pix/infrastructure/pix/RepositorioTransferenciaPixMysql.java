@@ -5,6 +5,7 @@ import com.byebank.pix.application.comum.RegraDeNegocioException;
 import com.byebank.pix.domain.conta.Dinheiro;
 import com.byebank.pix.domain.pix.RepositorioTransferenciaPix;
 import com.byebank.pix.domain.pix.TransferenciaPix;
+import com.byebank.pix.domain.pix.StatusTransferenciaPix;
 import com.byebank.pix.infrastructure.mysql.ErrosMysql;
 import java.math.BigDecimal;
 import java.sql.Types;
@@ -25,10 +26,16 @@ import org.springframework.stereotype.Repository;
 public class RepositorioTransferenciaPixMysql implements RepositorioTransferenciaPix {
     private static final RowMapper<TransferenciaPix> TRANSFERENCIA = (linha, numero) -> {
         String origem = linha.getString("conta_origem_id");
+        String realizada = linha.getString("realizada_em");
+        String cancelada = linha.getString("cancelada_em");
         return TransferenciaPix.reconstituir(UUID.fromString(linha.getString("id")),
                 origem == null ? null : UUID.fromString(origem), UUID.fromString(linha.getString("conta_destino_id")),
                 linha.getString("chave_destino_utilizada"), Dinheiro.de(linha.getBigDecimal("valor")),
-                linha.getString("origem_externa"), linha.getObject("realizada_em", LocalDateTime.class).toInstant(ZoneOffset.UTC));
+                linha.getString("origem_externa"),
+                linha.getObject("criada_em", LocalDateTime.class).toInstant(ZoneOffset.UTC),
+                realizada == null ? null : linha.getObject("realizada_em", LocalDateTime.class).toInstant(ZoneOffset.UTC),
+                cancelada == null ? null : linha.getObject("cancelada_em", LocalDateTime.class).toInstant(ZoneOffset.UTC),
+                StatusTransferenciaPix.valueOf(linha.getString("status")));
     };
 
     private final JdbcClient jdbc;
@@ -40,17 +47,29 @@ public class RepositorioTransferenciaPixMysql implements RepositorioTransferenci
     @Override
     public TransferenciaPix salvar(TransferenciaPix transferencia) {
         UUID origem = transferencia.getContaOrigemId();
+        int atualizadas = jdbc.sql("""
+                UPDATE transferencia_pix SET status = :status, realizada_em = :realizada, cancelada_em = :cancelada
+                WHERE id = :id
+                """).param("id", transferencia.getId().toString())
+                .param("status", transferencia.getStatus().name())
+                .param("realizada", transferencia.getRealizadaEm() == null ? null : LocalDateTime.ofInstant(transferencia.getRealizadaEm(), ZoneOffset.UTC), Types.TIMESTAMP)
+                .param("cancelada", transferencia.getCanceladaEm() == null ? null : LocalDateTime.ofInstant(transferencia.getCanceladaEm(), ZoneOffset.UTC), Types.TIMESTAMP)
+                .update();
+        if (atualizadas > 0) return transferencia;
         try {
             jdbc.sql("""
                     INSERT INTO transferencia_pix (id, conta_origem_id, conta_destino_id, chave_destino_utilizada,
-                                                   valor, status, origem_externa, criada_em, realizada_em)
-                    VALUES (:id, :origem, :destino, :chave, :valor, 'CONCLUIDA', :origemExterna, :instante, :instante)
+                                                   valor, status, origem_externa, criada_em, realizada_em, cancelada_em)
+                    VALUES (:id, :origem, :destino, :chave, :valor, :status, :origemExterna, :criadaEm, :realizadaEm, :canceladaEm)
                     """).param("id", transferencia.getId().toString())
                     .param("origem", origem == null ? null : origem.toString(), Types.CHAR)
                     .param("destino", transferencia.getContaDestinoId().toString())
                     .param("chave", transferencia.getChaveDestinoUtilizada()).param("valor", transferencia.getValor().valor())
                     .param("origemExterna", transferencia.getOrigemExterna(), Types.LONGVARCHAR)
-                    .param("instante", LocalDateTime.ofInstant(transferencia.getRealizadaEm(), ZoneOffset.UTC)).update();
+                    .param("status", transferencia.getStatus().name())
+                    .param("criadaEm", LocalDateTime.ofInstant(transferencia.getCriadaEm(), ZoneOffset.UTC))
+                    .param("realizadaEm", transferencia.getRealizadaEm() == null ? null : LocalDateTime.ofInstant(transferencia.getRealizadaEm(), ZoneOffset.UTC), Types.TIMESTAMP)
+                    .param("canceladaEm", transferencia.getCanceladaEm() == null ? null : LocalDateTime.ofInstant(transferencia.getCanceladaEm(), ZoneOffset.UTC), Types.TIMESTAMP).update();
             return transferencia;
         } catch (DataAccessException erro) {
             if (ErrosMysql.referenciaInexistente(erro)) {
@@ -63,17 +82,28 @@ public class RepositorioTransferenciaPixMysql implements RepositorioTransferenci
     @Override
     public Optional<TransferenciaPix> buscarPorId(UUID id) {
         return jdbc.sql("""
-                SELECT id, conta_origem_id, conta_destino_id, chave_destino_utilizada, valor, origem_externa, realizada_em
-                FROM transferencia_pix WHERE id = :id AND status = 'CONCLUIDA'
+                SELECT id, conta_origem_id, conta_destino_id, chave_destino_utilizada, valor, origem_externa,
+                       status, criada_em, realizada_em, cancelada_em
+                FROM transferencia_pix WHERE id = :id
+                """).param("id", id.toString()).query(TRANSFERENCIA).optional();
+    }
+
+    @Override
+    public Optional<TransferenciaPix> buscarPorIdParaAtualizar(UUID id) {
+        return jdbc.sql("""
+                SELECT id, conta_origem_id, conta_destino_id, chave_destino_utilizada, valor, origem_externa,
+                       status, criada_em, realizada_em, cancelada_em
+                FROM transferencia_pix WHERE id = :id FOR UPDATE
                 """).param("id", id.toString()).query(TRANSFERENCIA).optional();
     }
 
     @Override
     public List<TransferenciaPix> listarPorConta(UUID contaId) {
         return jdbc.sql("""
-                SELECT id, conta_origem_id, conta_destino_id, chave_destino_utilizada, valor, origem_externa, realizada_em
-                FROM transferencia_pix WHERE (conta_origem_id = :id OR conta_destino_id = :id) AND status = 'CONCLUIDA'
-                ORDER BY realizada_em DESC, id
+                SELECT id, conta_origem_id, conta_destino_id, chave_destino_utilizada, valor, origem_externa,
+                       status, criada_em, realizada_em, cancelada_em
+                FROM transferencia_pix WHERE conta_origem_id = :id OR conta_destino_id = :id
+                ORDER BY COALESCE(realizada_em, cancelada_em, criada_em) DESC, id
                 """).param("id", contaId.toString()).query(TRANSFERENCIA).list();
     }
 
@@ -81,11 +111,17 @@ public class RepositorioTransferenciaPixMysql implements RepositorioTransferenci
     public Dinheiro totalDebitado(UUID contaId, Instant inicio, Instant fim) {
         BigDecimal total = jdbc.sql("""
                 SELECT COALESCE(SUM(valor), 0) FROM transferencia_pix
-                WHERE conta_origem_id = :id AND status = 'CONCLUIDA' AND realizada_em >= :inicio AND realizada_em < :fim
+                WHERE conta_origem_id = :id AND status IN ('CONCLUIDA', 'SUSPEITA') AND realizada_em >= :inicio AND realizada_em < :fim
                 """).param("id", contaId.toString())
                 .param("inicio", LocalDateTime.ofInstant(inicio, ZoneOffset.UTC))
                 .param("fim", LocalDateTime.ofInstant(fim, ZoneOffset.UTC)).query(BigDecimal.class).single();
         return Dinheiro.de(total);
+    }
+
+    @Override
+    public long contarSuspeitasEnviadas(UUID contaOrigemId) {
+        return jdbc.sql("SELECT COUNT(*) FROM transferencia_pix WHERE conta_origem_id = :id AND status = 'SUSPEITA'")
+                .param("id", contaOrigemId.toString()).query(Long.class).single();
     }
 
     @Override

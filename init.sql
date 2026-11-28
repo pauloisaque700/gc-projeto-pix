@@ -114,7 +114,8 @@ CREATE TABLE transferencia_pix (
     CONSTRAINT ck_transf_status_datas CHECK (
         ((status = 'FALHOU' OR (status = 'PENDENTE' AND data_agendamento IS NOT NULL))
             AND realizada_em IS NULL AND cancelada_em IS NULL)
-        OR (status IN ('CONCLUIDA', 'ESTORNADA') AND realizada_em IS NOT NULL AND cancelada_em IS NULL)
+        OR (status = 'PENDENTE' AND data_agendamento IS NULL AND realizada_em IS NULL AND cancelada_em IS NULL)
+        OR (status IN ('CONCLUIDA', 'SUSPEITA', 'ESTORNADA') AND realizada_em IS NOT NULL AND cancelada_em IS NULL)
         OR (status = 'CANCELADA' AND realizada_em IS NULL AND cancelada_em IS NOT NULL)
     )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

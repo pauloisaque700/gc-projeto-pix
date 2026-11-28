@@ -124,7 +124,7 @@ public final class ContaBancaria {
 
     public synchronized void garantirContaAtiva() {
         if (status == StatusConta.BLOQUEADA) {
-            throw new IllegalStateException("Conta bloqueada: não é possível realizar a operação.");
+            throw new IllegalStateException("Conta bloqueada: não é possível enviar nem receber PIX.");
         }
     }
 

@@ -23,6 +23,7 @@ import java.util.function.BiFunction;
 @Profile("!mysql")
 public class ServicoTransferenciaPix {
     private static final ZoneId FUSO_OPERACIONAL = ZoneId.of("America/Sao_Paulo");
+    private static final Dinheiro LIMITE_PARA_ANALISE = Dinheiro.de(new BigDecimal("20000.00"));
 
     private final RepositorioContaBancaria repositorioConta;
     private final RepositorioChavePix repositorioChave;
@@ -49,24 +50,76 @@ public class ServicoTransferenciaPix {
             confirmarChaveDestino(chaveDestino);
             TransferenciaPix transferencia = TransferenciaPix.registrarEntreContas(
                     origem.getId(), destino.getId(), chaveDestino.getValor(), valor);
-            var dia = transferencia.getRealizadaEm().atZone(FUSO_OPERACIONAL).toLocalDate();
-            Dinheiro totalDebitado = repositorioTransferencia.totalDebitado(origem.getId(),
-                    dia.atStartOfDay(FUSO_OPERACIONAL).toInstant(), dia.plusDays(1).atStartOfDay(FUSO_OPERACIONAL).toInstant());
-
-            if (!origem.getLimiteDiario().ehMaiorOuIgualA(totalDebitado.somar(valor))) {
-                throw new RegraDeNegocioException("Limite diário de transferência excedido.");
-            }
-            if (!origem.temSaldoSuficiente(valor)) {
-                throw new RegraDeNegocioException("Saldo insuficiente para realizar a transferência.");
-            }
             origem.garantirContaAtiva();
             destino.garantirContaAtiva();
+            if (valor.valor().compareTo(LIMITE_PARA_ANALISE.valor()) > 0) {
+                if (!origem.temSaldoSuficiente(valor)) {
+                    throw new RegraDeNegocioException("Saldo insuficiente para realizar a transferência.");
+                }
+                TransferenciaPix pendente = TransferenciaPix.registrarPendente(
+                        origem.getId(), destino.getId(), chaveDestino.getValor(), valor);
+                return registrar(pendente);
+            }
+            validarLimiteESaldo(origem, valor);
             origem.debitar(valor);
             repositorioConta.salvarSaldo(origem);
             destino.creditar(valor);
             repositorioConta.salvarSaldo(destino);
             return registrar(transferencia);
         });
+    }
+
+    public TransferenciaPix decidirPendente(UUID transferenciaId, UUID contaOrigemId, String decisao) {
+        TransferenciaPix transferencia = repositorioTransferencia.buscarPorIdParaAtualizar(transferenciaId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Transferência PIX não encontrada."));
+        synchronized (transferencia) {
+            if (!contaOrigemId.equals(transferencia.getContaOrigemId())) {
+                throw new RegraDeNegocioException("Somente a conta que enviou o PIX pode decidir a transferência.");
+            }
+            if ("CANCELAR".equals(decisao)) {
+                transferencia.cancelar();
+                return repositorioTransferencia.salvar(transferencia);
+            }
+            if (!"CONTINUAR".equals(decisao)) {
+                throw new RegraDeNegocioException("A decisão deve ser CANCELAR ou CONTINUAR.");
+            }
+            return movimentar(transferencia.getContaOrigemId(), transferencia.getContaDestinoId(), (origem, destino) -> {
+                transferencia.exigirPendenteParaDecisao();
+                origem.garantirContaAtiva();
+                destino.garantirContaAtiva();
+                validarLimiteESaldo(origem, transferencia.getValor());
+                confirmarChaveDaTransferencia(transferencia);
+                origem.debitar(transferencia.getValor());
+                repositorioConta.salvarSaldo(origem);
+                destino.creditar(transferencia.getValor());
+                repositorioConta.salvarSaldo(destino);
+                transferencia.autorizarComoSuspeita();
+                TransferenciaPix salva = repositorioTransferencia.salvar(transferencia);
+                if (repositorioTransferencia.contarSuspeitasEnviadas(origem.getId()) >= 3) {
+                    origem.bloquear();
+                    repositorioConta.salvar(origem);
+                }
+                return salva;
+            });
+        }
+    }
+
+    private void validarLimiteESaldo(ContaBancaria origem, Dinheiro valor) {
+        var dia = java.time.Instant.now().atZone(FUSO_OPERACIONAL).toLocalDate();
+        Dinheiro totalDebitado = repositorioTransferencia.totalDebitado(origem.getId(),
+                dia.atStartOfDay(FUSO_OPERACIONAL).toInstant(), dia.plusDays(1).atStartOfDay(FUSO_OPERACIONAL).toInstant());
+        if (!origem.getLimiteDiario().ehMaiorOuIgualA(totalDebitado.somar(valor))) {
+            throw new RegraDeNegocioException("Limite diário de transferência excedido.");
+        }
+        if (!origem.temSaldoSuficiente(valor)) {
+            throw new RegraDeNegocioException("Saldo insuficiente para realizar a transferência.");
+        }
+    }
+
+    private void confirmarChaveDaTransferencia(TransferenciaPix transferencia) {
+        repositorioChave.buscarPorValorParaTransferencia(transferencia.getChaveDestinoUtilizada())
+                .filter(atual -> atual.getContaId().equals(transferencia.getContaDestinoId()))
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Chave PIX de destino não encontrada."));
     }
 
     /**

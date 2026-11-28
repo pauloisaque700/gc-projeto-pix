@@ -24,6 +24,10 @@ export function formatarDataPix(instante: string) {
   return dataHora.format(new Date(instante));
 }
 
+export function dataReferenciaPix(transferencia: TransferenciaPix) {
+  return transferencia.realizadaEm ?? transferencia.canceladaEm ?? transferencia.criadaEm;
+}
+
 export function rotuloConta(conta: Conta) {
   const tipo = conta.tipoConta === "CORRENTE" ? "Corrente" : "Poupança";
   return `${tipo} · Ag ${conta.agencia} · Conta ${conta.numero}`;
@@ -75,7 +79,7 @@ export function limparRascunhoPix() {
 }
 
 export function pixMaisRecentes(transferencias: TransferenciaPix[]) {
-  return [...transferencias].sort((a, b) => Date.parse(b.realizadaEm) - Date.parse(a.realizadaEm));
+  return [...transferencias].sort((a, b) => Date.parse(dataReferenciaPix(b)) - Date.parse(dataReferenciaPix(a)));
 }
 
 export function linkDetalhesPix(id: string, contaId?: string) {

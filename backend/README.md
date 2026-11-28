@@ -87,7 +87,13 @@ No perfil `memoria`, erros durante o PIX restauram os saldos e removem o registr
 
 No perfil `mysql`, débito, crédito e registro do PIX fazem parte da mesma transação. O MySQL bloqueia as contas com `SELECT ... FOR UPDATE` em ordem de UUID. A transação usa `READ COMMITTED` para conferir o saldo e o total do dia após obter os bloqueios. Se alguma etapa falhar, a transação desfaz a operação inteira.
 
-O extrato lê os PIX concluídos em que a conta aparece como origem ou destino. Chaves suspensas continuam guardadas e ficam indisponíveis para receber PIX. Edição e desbloqueio de chaves seguem sem rotas na API atual.
+O extrato lê as transações em que a conta aparece como origem ou destino. Chaves suspensas continuam guardadas e ficam indisponíveis para receber PIX. Edição e desbloqueio de chaves seguem sem rotas na API atual.
+
+### Análise de transações de alto valor
+
+Transferências entre contas ByeBank acima de `R$ 20.000,00` são registradas como `PENDENTE`, sem movimentar o saldo. O remetente pode decidir em `PATCH /api/pix/transferencias/{id}/decisao`, enviando `contaOrigemId` e `decisao` (`CANCELAR` ou `CONTINUAR`). Cancelar mantém os saldos; continuar revalida as contas, a chave, o saldo e o limite diário, efetiva a transferência e grava o status `SUSPEITA`. A partir da terceira transferência suspeita enviada, a conta de origem é bloqueada. Contas bloqueadas não enviam nem recebem PIX.
+
+O status e os instantes de solicitação, realização e cancelamento aparecem no extrato e no detalhe da transação. Em bancos criados antes desta alteração, aplique uma vez [`db/migrations/001_transacoes_suspeitas.sql`](../db/migrations/001_transacoes_suspeitas.sql); bancos novos recebem a restrição atualizada pelo `init.sql`.
 
 ## Cascade de remoção
 

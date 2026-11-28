@@ -257,7 +257,10 @@ export interface TransferenciaPix {
   valor: number;
   recebimentoExterno: boolean;
   origemExterna: string | null;
-  realizadaEm: string;
+  criadaEm: string;
+  realizadaEm: string | null;
+  canceladaEm: string | null;
+  status: "PENDENTE" | "CONCLUIDA" | "SUSPEITA" | "CANCELADA" | "ESTORNADA" | "FALHOU";
 }
 
 export function resolverChavePix(valor: string) {
@@ -274,6 +277,13 @@ export function transferirPix(dados: TransferirPixRequest) {
 
 export function buscarTransferenciaPix(id: string) {
   return request<TransferenciaPix>(`/api/pix/transferencias/${encodeURIComponent(id)}`, { cache: "no-store" });
+}
+
+export function decidirTransferenciaPix(id: string, contaOrigemId: string, decisao: "CANCELAR" | "CONTINUAR") {
+  return request<TransferenciaPix>(`/api/pix/transferencias/${encodeURIComponent(id)}/decisao`, {
+    method: "PATCH",
+    body: JSON.stringify({ contaOrigemId, decisao }),
+  });
 }
 
 export function listarExtratoPix(contaId: string) {

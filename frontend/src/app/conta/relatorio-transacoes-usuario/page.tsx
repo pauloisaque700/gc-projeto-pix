@@ -5,7 +5,7 @@ import Tela from "../../../components/Tela";
 import SmartphoneHeader from "../../../components/SmartphoneHeader";
 import CardTransferencias from "../../../components/CardTransferencias";
 import { listarExtratoPix, type TransferenciaPix } from "../../../lib/api";
-import { formatarDataPix, formatarMoeda, pixMaisRecentes, rotuloConta } from "../../../lib/pix";
+import { dataReferenciaPix, formatarDataPix, formatarMoeda, pixMaisRecentes, rotuloConta } from "../../../lib/pix";
 import { obterSessaoLocal, type SessaoLocal } from "../../../lib/session";
 import { useDadosDaSessao, type DadosDaSessao } from "../../../lib/use-dados-da-sessao";
 
@@ -84,7 +84,7 @@ function RelatorioPix({ dados, sessao, recarregar }: {
   const contasPorId = new Map(contas.map((conta) => [conta.id, conta]));
   const periodoInvalido = Boolean(dataInicial && dataFinal && dataInicial > dataFinal);
   const itens = resultado.itens.filter((item) => {
-    const dia = diaLocal(item.realizadaEm);
+    const dia = diaLocal(dataReferenciaPix(item));
     return (!dataInicial || dia >= dataInicial) && (!dataFinal || dia <= dataFinal);
   });
 
@@ -110,18 +110,18 @@ function RelatorioPix({ dados, sessao, recarregar }: {
           {itens.map((item) => {
             const origem = contasPorId.get(item.contaOrigemId ?? "");
             const destino = contasPorId.get(item.contaDestinoId);
-            const data = formatarDataPix(item.realizadaEm);
+            const data = formatarDataPix(dataReferenciaPix(item));
 
             if (origem && destino) {
               return (
                 <div key={item.id} className="flex justify-between gap-3 border-b border-slate-200 py-4 text-sm">
                   <div>
-                    <p className="font-semibold text-slate-900">PIX entre suas contas</p>
+                    <p className="font-semibold text-slate-900">{item.status === "PENDENTE" ? "PIX pendente" : item.status === "CANCELADA" ? "PIX cancelado" : item.status === "SUSPEITA" ? "PIX entre suas contas · suspeito" : "PIX entre suas contas"}</p>
                     <p className="text-xs text-slate-600">De {rotuloConta(origem)} para {rotuloConta(destino)}</p>
                   </div>
                   <div className="shrink-0 text-right">
                     <p className="font-semibold text-slate-900">{formatarMoeda(item.valor)}</p>
-                    <time dateTime={item.realizadaEm} className="text-xs text-slate-500">{data}</time>
+                    <time dateTime={dataReferenciaPix(item)} className="text-xs text-slate-500">{data}</time>
                   </div>
                 </div>
               );
@@ -133,10 +133,12 @@ function RelatorioPix({ dados, sessao, recarregar }: {
             return (
               <CardTransferencias
                 key={item.id}
-                title={destino ? "PIX recebido" : "PIX enviado"}
+                title={item.status === "PENDENTE" ? "PIX pendente" : item.status === "CANCELADA" ? "PIX cancelado" : item.status === "SUSPEITA" ? (destino ? "PIX recebido · suspeito" : "PIX enviado · suspeito") : destino ? "PIX recebido" : "PIX enviado"}
                 description={`${rotuloConta(conta)} · ${contraparte}`}
-                amount={destino ? item.valor : -item.valor}
-                date={data}
+                amount={item.status === "PENDENTE" || item.status === "CANCELADA" ? item.valor : destino ? item.valor : -item.valor}
+                neutral={item.status === "PENDENTE" || item.status === "CANCELADA"}
+                status={item.status === "PENDENTE" ? "Aguardando decisão do remetente" : item.status === "CANCELADA" ? "Cancelada" : undefined}
+                date={formatarDataPix(dataReferenciaPix(item))}
               />
             );
           })}

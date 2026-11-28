@@ -8,6 +8,8 @@ interface CardTransferenciasProps {
   amount: number;         // Valor numérico (positivo para entrada, negativo para saída)
   date: string;           // Ex: "Hoje", "Ontem" ou "20/08"
   type?: 'income' | 'outcome'; // Força a direção se necessário, se não o sinal do amount define
+  status?: string;
+  neutral?: boolean;
 }
 
 export default function CardTransferencias({
@@ -16,6 +18,8 @@ export default function CardTransferencias({
   amount,
   date,
   type,
+  status,
+  neutral = false,
 }: CardTransferenciasProps) {
   // Define se é uma entrada ou saída com base no valor ou propriedade estrita
   const isNegative = type ? type === 'outcome' : amount < 0;
@@ -26,7 +30,7 @@ export default function CardTransferencias({
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });
-    return `${isNegative ? '-' : '+'} R$ ${formatado}`;
+    return `${neutral ? '' : isNegative ? '-' : '+'} R$ ${formatado}`;
   };
 
   return (
@@ -54,6 +58,7 @@ export default function CardTransferencias({
           <span className="text-sm font-black text-slate-900 leading-tight">
             {title}
           </span>
+          {status && <span className="mt-1 w-fit rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">{status}</span>}
           <span className="text-xs text-slate-600 font-medium mt-0.5">
             {description}
           </span>
@@ -65,7 +70,7 @@ export default function CardTransferencias({
         {/* Valor - Vermelho escuro para saídas e Verde escuro vibrante para entradas */}
         <span 
           className={`text-sm font-black leading-tight ${
-            isNegative ? 'text-red-600' : 'text-emerald-600'
+            neutral ? 'text-slate-700' : isNegative ? 'text-red-600' : 'text-emerald-600'
           }`}
         >
           {formatarValor(amount)}

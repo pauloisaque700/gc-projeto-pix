@@ -141,7 +141,11 @@ function ConfirmacaoPix({ sessao, usuarioId, erroSessao, recarregar }: {
       });
       if (!confirmacaoContinuaNaSessao()) return;
       concluido = true;
-      router.replace(`/pix/pix-realizado?id=${encodeURIComponent(transferencia.id)}`);
+      if (transferencia.status === "PENDENTE") {
+        router.replace(`/pix/detalhes-pix?id=${encodeURIComponent(transferencia.id)}&contaId=${encodeURIComponent(atual.origem.id)}`);
+      } else {
+        router.replace(`/pix/pix-realizado?id=${encodeURIComponent(transferencia.id)}`);
+      }
     } catch (error) {
       if (!confirmacaoContinuaNaSessao()) return;
       if (envioIniciado && (!(error instanceof ApiError) || error.status >= 500)) {

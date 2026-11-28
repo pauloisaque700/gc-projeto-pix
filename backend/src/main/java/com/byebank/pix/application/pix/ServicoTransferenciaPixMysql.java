@@ -39,6 +39,12 @@ public class ServicoTransferenciaPixMysql extends ServicoTransferenciaPix {
     }
 
     @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public TransferenciaPix decidirPendente(UUID transferenciaId, UUID contaOrigemId, String decisao) {
+        return super.decidirPendente(transferenciaId, contaOrigemId, decisao);
+    }
+
+    @Override
     protected TransferenciaPix movimentar(UUID origemId, UUID destinoId,
                                           BiFunction<ContaBancaria, ContaBancaria, TransferenciaPix> operacao) {
         if (origemId == null) {

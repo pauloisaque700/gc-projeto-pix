@@ -6,7 +6,7 @@ import Link from "next/link";
 import Tela from "../../../components/Tela";
 import SmartphoneHeader from "../../../components/SmartphoneHeader";
 import CardTransferencias from "../../../components/CardTransferencias";
-import { formatarDataPix, linkDetalhesPix, rotuloConta } from "../../../lib/pix";
+import { dataReferenciaPix, formatarDataPix, linkDetalhesPix, rotuloConta } from "../../../lib/pix";
 import { useDadosDaSessao } from "../../../lib/use-dados-da-sessao";
 import { useExtratoPix } from "../../../lib/use-extrato-pix";
 
@@ -34,7 +34,7 @@ function ExtratoDaRota() {
   const conta = contaId === null ? dados?.contas[0] : dados?.contas.find((item) => item.id === contaId);
   const extrato = useExtratoPix(conta?.id);
   const itens = extrato?.itens.filter((item) => {
-    const dia = diaLocal(item.realizadaEm);
+    const dia = diaLocal(dataReferenciaPix(item));
     return (!dataInicial || dia >= dataInicial) && (!dataFinal || dia <= dataFinal);
   });
 
@@ -79,10 +79,12 @@ function ExtratoDaRota() {
               return (
                 <Link key={item.id} href={linkDetalhesPix(item.id, conta.id)}>
                   <CardTransferencias
-                    title={recebido ? "PIX recebido" : "PIX enviado"}
+                    title={item.status === "PENDENTE" ? "PIX pendente" : item.status === "CANCELADA" ? "PIX cancelado" : item.status === "SUSPEITA" ? (recebido ? "PIX recebido · suspeito" : "PIX enviado · suspeito") : recebido ? "PIX recebido" : "PIX enviado"}
                     description={item.origemExterna ?? item.chaveDestinoUtilizada}
-                    amount={recebido ? item.valor : -item.valor}
-                    date={formatarDataPix(item.realizadaEm)}
+                    amount={item.status === "CANCELADA" || item.status === "PENDENTE" ? item.valor : recebido ? item.valor : -item.valor}
+                    neutral={item.status === "CANCELADA" || item.status === "PENDENTE"}
+                    status={item.status === "PENDENTE" ? "Aguardando sua decisão" : item.status === "CANCELADA" ? "Cancelada" : undefined}
+                    date={formatarDataPix(dataReferenciaPix(item))}
                   />
                 </Link>
               );
