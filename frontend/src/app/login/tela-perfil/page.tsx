@@ -207,6 +207,16 @@ function EditarConta({ sessao, usuario, contaInicial, contaSelecionadaId }: {
       </fieldset>
 
       <BotaoGrande text="Salvar alterações" bgClass="bg-[#4F46E5] hover:bg-[#4338CA]" textClass="text-white font-semibold" widthClass="w-full" isLoading={salvando} onClick={handleSalvar} />
+      {conta?.status === 'BLOQUEADA' && <BotaoGrande
+        text="Desbloquear conta"
+        bgClass="bg-amber-500 hover:bg-amber-600"
+        textClass="text-white font-semibold"
+        widthClass="w-full"
+        disabled={salvando}
+        onClick={() => {
+          if (obterSessaoLocal() === sessao) router.push(`/conta/desbloquear-conta?contaId=${encodeURIComponent(conta.id)}`)
+        }}
+      />}
       <BotaoGrande text="Remover conta" bgClass="bg-red-500 hover:bg-red-600" textClass="text-white font-semibold" widthClass="w-full" disabled={salvando || !conta} onClick={() => {
         if (conta && obterSessaoLocal() === sessao) router.push(`/login/tela-remover-conta?contaId=${encodeURIComponent(conta.id)}`)
       }} />

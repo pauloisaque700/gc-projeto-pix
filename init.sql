@@ -31,7 +31,7 @@ CREATE TABLE conta_bancaria (
     usuario_id CHAR(36) NOT NULL,
     agencia VARCHAR(10) NOT NULL,
     numero VARCHAR(20) NOT NULL,
-    saldo DECIMAL(15,2) NOT NULL DEFAULT 0.00,
+    saldo DECIMAL(15,2) NOT NULL DEFAULT 100000.00,
     tipo_conta VARCHAR(20) NOT NULL DEFAULT 'CORRENTE',
     limite_diario DECIMAL(15,2) NOT NULL DEFAULT 1000.00,
     notificacao VARCHAR(10) NULL,

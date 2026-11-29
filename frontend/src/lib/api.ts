@@ -235,6 +235,13 @@ export function definirNotificacao(id: string, canal: "EMAIL" | "SMS" | null): P
   });
 }
 
+export function desbloquearConta(id: string, senha: string): Promise<Conta> {
+  return request<Conta>(`/api/contas/${encodeURIComponent(id)}/desbloquear`, {
+    method: "PATCH",
+    body: JSON.stringify({ senha }),
+  });
+}
+
 export interface ChavePixResolvida {
   chaveId: string;
   tipo: TipoChavePix;

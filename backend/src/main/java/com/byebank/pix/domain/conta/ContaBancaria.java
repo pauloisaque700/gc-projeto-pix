@@ -8,6 +8,8 @@ import java.util.function.Supplier;
 
 /** Conta de titularidade única nesta etapa do projeto. */
 public final class ContaBancaria {
+    private static final Dinheiro SALDO_INICIAL = Dinheiro.de(new BigDecimal("100000.00"));
+
     private final UUID id;
     private final UUID usuarioId;
     private final Instant criadaEm;
@@ -45,7 +47,7 @@ public final class ContaBancaria {
 
     public static ContaBancaria criar(UUID usuarioId, String agencia, String numero, TipoConta tipoConta) {
         Instant agora = Instant.now();
-        return new ContaBancaria(UUID.randomUUID(), usuarioId, agencia, numero, Dinheiro.zero(),
+        return new ContaBancaria(UUID.randomUUID(), usuarioId, agencia, numero, SALDO_INICIAL,
                 tipoConta, Dinheiro.de(new BigDecimal("1000.00")), null, StatusConta.ATIVA, agora, agora);
     }
 

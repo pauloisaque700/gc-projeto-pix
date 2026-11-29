@@ -237,6 +237,7 @@ class PixMysqlTest {
                     """.formatted(nome, documento, email)).path("id").asString();
             String id = esperar(201, "POST", "/api/contas",
                     "{\"usuarioId\":\"%s\",\"agencia\":\"%s\"}".formatted(usuario, agencia)).path("id").asString();
+            jdbc.sql("UPDATE conta_bancaria SET saldo = 0.00 WHERE id = :id").param("id", id).update();
             var conta = new ContaTeste(id, email, documento);
             esperar(201, "POST", "/api/chaves-pix", chave(conta, "EMAIL", email));
             return conta;
@@ -255,7 +256,11 @@ class PixMysqlTest {
         }
 
         private void status(ContaTeste conta, String estado) throws Exception {
-            esperar(200, "PATCH", "/api/contas/" + conta.id() + "/status", "{\"status\":\"%s\"}".formatted(estado));
+            if ("ATIVA".equals(estado)) {
+                esperar(200, "PATCH", "/api/contas/" + conta.id() + "/desbloquear", "{\"senha\":\"67-67\"}");
+            } else {
+                esperar(200, "PATCH", "/api/contas/" + conta.id() + "/status", "{\"status\":\"%s\"}".formatted(estado));
+            }
         }
 
         private void verificarSaldos(ContaTeste origem, String saldoOrigem, ContaTeste destino, String saldoDestino) {

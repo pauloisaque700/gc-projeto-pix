@@ -47,7 +47,7 @@ class PersistenciaMysqlTest {
             assertEquals(usuarioId, conta.path("usuarioId").asString());
             assertEquals("Pessoa Persistida", conta.path("nomeTitular").asString());
             assertTrue(conta.path("numero").asString().matches("[0-9]{6}"));
-            assertEquals(0, conta.path("saldo").decimalValue().compareTo(BigDecimal.ZERO));
+            assertEquals(0, conta.path("saldo").decimalValue().compareTo(new BigDecimal("100000.00")));
             assertTrue(conta.path("notificacao").isNull());
 
             requisicao(contexto, http, "PUT", "/api/usuarios/" + usuarioId,
@@ -64,7 +64,7 @@ class PersistenciaMysqlTest {
             JdbcClient jdbc = contexto.getBean(JdbcClient.class);
             assertEquals("Pessoa Atualizada", jdbc.sql("SELECT nome_completo FROM usuario WHERE id = :id")
                     .param("id", usuarioId).query(String.class).single());
-            assertEquals(new BigDecimal("0.00"), jdbc.sql("SELECT saldo FROM conta_bancaria WHERE id = :id")
+            assertEquals(new BigDecimal("100000.00"), jdbc.sql("SELECT saldo FROM conta_bancaria WHERE id = :id")
                     .param("id", contaId).query(BigDecimal.class).single());
         }
 
@@ -75,7 +75,7 @@ class PersistenciaMysqlTest {
             var conta = requisicao(contexto, http, "GET", "/api/contas/" + contaId, null, 200);
             assertEquals(usuarioId, conta.path("usuarioId").asString());
             assertEquals("Pessoa Atualizada", conta.path("nomeTitular").asString());
-            assertEquals(0, conta.path("saldo").decimalValue().compareTo(BigDecimal.ZERO));
+            assertEquals(0, conta.path("saldo").decimalValue().compareTo(new BigDecimal("100000.00")));
             assertEquals(0, conta.path("limiteDiario").decimalValue().compareTo(new BigDecimal("150.50")));
             assertEquals("SMS", conta.path("notificacao").asString());
             assertEquals("BLOQUEADA", conta.path("status").asString());

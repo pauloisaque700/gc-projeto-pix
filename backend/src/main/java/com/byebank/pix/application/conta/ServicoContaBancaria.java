@@ -22,6 +22,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 @Service
 public class ServicoContaBancaria {
+    private static final String SENHA_DESBLOQUEIO_TESTE = "67-67";
     private final RepositorioContaBancaria repositorioConta;
     private final RepositorioUsuario repositorioUsuario;
     private final RepositorioChavePix repositorioChave;
@@ -70,7 +71,10 @@ public class ServicoContaBancaria {
         return repositorioConta.salvar(conta);
     }
 
-    public ContaBancaria desbloquear(UUID id) {
+    public ContaBancaria desbloquear(UUID id, String senha) {
+        if (!SENHA_DESBLOQUEIO_TESTE.equals(senha)) {
+            throw new RegraDeNegocioException("Senha incorreta. Confira a senha e tente novamente.");
+        }
         ContaBancaria conta = buscarPorId(id);
         try {
             conta.desbloquear();

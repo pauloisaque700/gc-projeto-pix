@@ -140,7 +140,9 @@ class ServicoUsuarioTest {
     }
 
     private ContaBancaria criarConta(Usuario usuario) {
-        return servicoConta.cadastrar(new CadastroContaBancariaCommand(usuario.getId(), "0001", null));
+        ContaBancaria conta = servicoConta.cadastrar(new CadastroContaBancariaCommand(usuario.getId(), "0001", null));
+        conta.debitar(com.byebank.pix.domain.conta.Dinheiro.de(new BigDecimal("100000.00")));
+        return conta;
     }
 
     private ChavePix associarEmail(ContaBancaria conta, String email) {
