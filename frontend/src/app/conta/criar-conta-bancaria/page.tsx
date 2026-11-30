@@ -6,6 +6,7 @@ import SmartphoneHeader from "@/src/components/SmartphoneHeader";
 import Tela from "@/src/components/Tela";
 import Card from "@/src/components/Card";
 import { criarConta, type Conta } from "@/src/lib/api";
+import { formatarMoeda } from "@/src/lib/pix";
 import { obterUsuarioLogado } from "@/src/lib/session";
 
 type TipoConta = "corrente" | "poupanca";
@@ -62,10 +63,11 @@ export default function CriarContaBancaria() {
       <Tela>
         <SmartphoneHeader title="Criar Conta Bancária" backToUrl="/conta/minhas-contas-bancarias" />
         <Card>
-          <div role="status">
+          <div role="status" className="text-slate-900">
             <h2 style={styles.tituloSecao}>Conta criada com sucesso</h2>
             <p>Agência <strong>{contaCriada.agencia}</strong></p>
             <p>Número da conta <strong>{contaCriada.numero}</strong></p>
+            <p>Saldo disponível <strong>{formatarMoeda(contaCriada.saldo)}</strong></p>
           </div>
           <button
             type="button"

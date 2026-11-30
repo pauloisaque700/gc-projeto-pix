@@ -45,21 +45,24 @@ export default function Login() {
             <User className="h-20 w-20 text-slate-500" />
           </div>
         </div>
-        <form onSubmit={entrar} className="mt-10 flex flex-col gap-3">
-          <label htmlFor="id-usuario" className="text-sm font-semibold text-slate-700">ID do usuário</label>
-          <input id="id-usuario" required value={id} onChange={(event) => setId(event.target.value)}
-            aria-describedby="ajuda-login"
-            className="rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-800" />
-          <p id="ajuda-login" className="text-xs text-slate-600">Use o ID mostrado no perfil para entrar na demonstração.</p>
-          {erro && <p role="alert" className="text-sm text-red-600">{erro}</p>}
-          <button type="submit" disabled={entrando || !id.trim()}
-            className="rounded-xl bg-[#4F46E5] py-4 text-sm font-semibold text-white hover:bg-[#4338CA] disabled:opacity-60">
-            {entrando ? "Entrando..." : "Entrar na demonstração"}
-          </button>
-        </form>
-        <Link href="/login/cadastrar-usuario" className="mt-5 text-center text-sm font-semibold text-indigo-700">
-          Criar conta
+        <Link href="/login/cadastrar-usuario" className="mt-10 rounded-xl bg-[#4F46E5] py-4 text-center text-sm font-semibold text-white hover:bg-[#4338CA]">
+          Criar cadastro
         </Link>
+        <details className="mt-5">
+          <summary className="cursor-pointer text-center text-sm font-semibold text-indigo-700">Já tenho cadastro</summary>
+          <form onSubmit={entrar} className="mt-4 flex flex-col gap-3">
+            <label htmlFor="id-usuario" className="text-sm font-semibold text-slate-700">ID do usuário</label>
+            <input id="id-usuario" required value={id} onChange={(event) => setId(event.target.value)}
+              aria-describedby="ajuda-login"
+              className="rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-800" />
+            <p id="ajuda-login" className="text-xs text-slate-600">Use o ID mostrado no perfil.</p>
+            {erro && <p role="alert" className="text-sm text-red-600">{erro}</p>}
+            <button type="submit" disabled={entrando || !id.trim()}
+              className="rounded-xl border border-indigo-200 py-3 text-sm font-semibold text-indigo-700 disabled:opacity-60">
+              {entrando ? "Entrando..." : "Entrar"}
+            </button>
+          </form>
+        </details>
       </div>
     </Tela>
   );

@@ -15,13 +15,6 @@ export default function Notificacoes() {
     <Tela>
       <SmartphoneHeader title="Notificações" backToUrl="/tela-principal" />
       <div className="flex flex-col gap-4">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900">Notificações simuladas</h2>
-          <p className="mt-1 text-xs text-slate-600">
-            Avisos salvos apenas neste navegador para a demonstração do ByeBank.
-          </p>
-        </div>
-
         {!dados && !erro && <p role="status" className="text-sm text-slate-600">Carregando notificações...</p>}
         {erro && (
           <>
@@ -32,7 +25,7 @@ export default function Notificacoes() {
           </>
         )}
         {dados && notificacoes?.length === 0 && (
-          <p className="text-sm text-slate-600">Nenhuma notificação simulada até agora.</p>
+          <p className="text-sm text-slate-600">Nenhuma notificação até agora.</p>
         )}
 
         {notificacoes && notificacoes.length > 0 && (
@@ -44,14 +37,9 @@ export default function Notificacoes() {
                     <Bell className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="rounded-full border border-indigo-200 bg-indigo-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-950">
-                        Simulada
-                      </span>
-                      <time dateTime={notificacao.criadaEm} className="text-xs text-slate-500">
-                        {formatarDataPix(notificacao.criadaEm)}
-                      </time>
-                    </div>
+                    <time dateTime={notificacao.criadaEm} className="text-xs text-slate-500">
+                      {formatarDataPix(notificacao.criadaEm)}
+                    </time>
                     <p className="mt-2 text-sm font-semibold text-slate-900">{notificacao.mensagem}</p>
                   </div>
                 </div>

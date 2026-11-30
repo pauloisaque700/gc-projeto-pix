@@ -6,8 +6,7 @@ import Link from "next/link";
 import Tela from "../../../components/Tela";
 import SmartphoneHeader from "../../../components/SmartphoneHeader";
 import CardTransferencias from "../../../components/CardTransferencias";
-import { dataReferenciaPix, formatarDataPix, linkDetalhesPix, rotuloConta, statusTransferenciaPix, tituloTransferenciaPix, transferenciaNeutra, valorTransferenciaPix } from "../../../lib/pix";
-import { obterLocalizacaoPix } from "../../../lib/localizacao";
+import { dataReferenciaPix, formatarDiaPix, linkDetalhesPix, rotuloConta, tituloTransferenciaPix, transferenciaNeutra, valorTransferenciaPix } from "../../../lib/pix";
 import { useDadosDaSessao } from "../../../lib/use-dados-da-sessao";
 import { useExtratoPix } from "../../../lib/use-extrato-pix";
 
@@ -58,12 +57,12 @@ function ExtratoDaRota() {
         <>
           <p className="mb-3 text-sm text-slate-700">{rotuloConta(conta)}</p>
           <div className="mb-4 flex flex-wrap gap-3 text-sm">
-            <label className="flex flex-col gap-1">
+            <label className="flex flex-col gap-1 text-slate-900">
               Data inicial
               <input type="date" value={dataInicial} onChange={(event) => setDataInicial(event.target.value)}
                 className="rounded-lg border border-slate-200 p-2" />
             </label>
-            <label className="flex flex-col gap-1">
+            <label className="flex flex-col gap-1 text-slate-900">
               Data final
               <input type="date" value={dataFinal} onChange={(event) => setDataFinal(event.target.value)}
                 className="rounded-lg border border-slate-200 p-2" />
@@ -77,21 +76,16 @@ function ExtratoDaRota() {
           <section className="flex flex-col gap-1">
             {itens?.map((item) => {
               const recebido = item.contaDestinoId === conta.id;
-              const contraparte = item.origemExterna
-                ? `Origem externa: ${item.origemExterna}`
-                : `Chave PIX: ${item.chaveDestinoUtilizada}`;
               return (
                 <Link key={item.id} href={linkDetalhesPix(item.id, conta.id)}>
                   <CardTransferencias
                     title={tituloTransferenciaPix(item, recebido)}
-                    description={contraparte}
                     amount={valorTransferenciaPix(item, recebido)}
+                    type={recebido ? "income" : "outcome"}
                     neutral={transferenciaNeutra(item)}
                     transferencia={item}
                     direction={recebido ? "Recebido" : "Enviado"}
-                    statusDetail={statusTransferenciaPix(item, recebido)}
-                    date={formatarDataPix(dataReferenciaPix(item))}
-                    city={obterLocalizacaoPix(item.id)}
+                    date={formatarDiaPix(dataReferenciaPix(item))}
                   />
                 </Link>
               );

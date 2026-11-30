@@ -15,7 +15,7 @@ export class ApiError extends Error {
   status: number;
   campos: Record<string, string>;
 
-  constructor(erro: ErroApi) {
+  constructor(erro: Pick<ErroApi, "status" | "mensagem" | "campos">) {
     super(erro.mensagem);
     this.name = "ApiError";
     this.status = erro.status;
@@ -46,10 +46,17 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const dados = await response.json().catch(() => null);
 
   if (!response.ok) {
+    if (response.status >= 500) {
+      throw new ApiError({
+        status: response.status,
+        mensagem: "Não foi possível concluir a operação.",
+        campos: {},
+      });
+    }
     if (dados && typeof dados === "object" && "mensagem" in dados) {
       throw new ApiError(dados as ErroApi);
     }
-    throw new Error(`Erro inesperado ao chamar ${path} (status ${response.status}).`);
+    throw new Error("Não foi possível concluir a operação.");
   }
 
   if (dados === null) {

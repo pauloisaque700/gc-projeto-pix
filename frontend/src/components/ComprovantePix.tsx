@@ -227,7 +227,7 @@ function Comprovante({ id, contaId, sucesso, sessao, dados, erroSessao, recarreg
               </div>
               {localizacao && (
                 <div className="flex justify-between gap-4">
-                  <dt>Localização simulada</dt>
+                  <dt>Cidade/UF</dt>
                   <dd className="text-right font-semibold">{localizacao}</dd>
                 </div>
               )}

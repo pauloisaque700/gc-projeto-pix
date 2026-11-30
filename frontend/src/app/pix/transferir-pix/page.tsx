@@ -141,12 +141,12 @@ function FormularioPix({ dados, sessao }: { dados: DadosDaSessao; sessao: Sessao
         <div className="flex flex-col gap-1">
           <label htmlFor="data-agendamento" className="text-sm font-semibold text-slate-700">Data (opcional)</label>
           <input id="data-agendamento" type="date" value={dataTexto} onChange={(event) => setDataTexto(event.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800" />
+            className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900" />
         </div>
         <div className="flex flex-col gap-1">
           <label htmlFor="hora-agendamento" className="text-sm font-semibold text-slate-700">Hora (opcional)</label>
           <input id="hora-agendamento" type="time" value={horaTexto} onChange={(event) => setHoraTexto(event.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800" />
+            className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900" />
         </div>
       </div>
       <p className="text-xs text-slate-600">Deixe data e hora em branco para um PIX imediato.</p>

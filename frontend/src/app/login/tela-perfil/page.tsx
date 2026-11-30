@@ -97,7 +97,7 @@ function EditarConta({ sessao, usuario, contaInicial, contaSelecionadaId }: {
 
   async function desativar() {
     if (ocupado || obterSessaoLocal() !== sessao) return
-    if (!window.confirm('Desativar sua conta de usuário? Suas contas bancárias, chaves e histórico serão mantidos.')) return
+    if (!window.confirm('Você vai sair e não poderá entrar novamente. Suas contas bancárias, chaves PIX e transferências serão mantidas.')) return
     setDesativando(true)
     setErro('')
     setSucesso('')
@@ -244,11 +244,11 @@ function EditarConta({ sessao, usuario, contaInicial, contaSelecionadaId }: {
           if (obterSessaoLocal() === sessao) router.push(`/conta/desbloquear-conta?contaId=${encodeURIComponent(conta.id)}`)
         }}
       />}
-      <BotaoGrande text="Remover conta" bgClass="bg-red-500 hover:bg-red-600" textClass="text-white font-semibold" widthClass="w-full" disabled={ocupado || !conta} onClick={() => {
+      <BotaoGrande text="Excluir conta bancária" bgClass="bg-red-500 hover:bg-red-600" textClass="text-white font-semibold" widthClass="w-full" disabled={ocupado || !conta} onClick={() => {
         if (conta && obterSessaoLocal() === sessao) router.push(`/login/tela-remover-conta?contaId=${encodeURIComponent(conta.id)}`)
       }} />
       <BotaoGrande text="Sair" bgClass="bg-white" borderClass="border border-slate-200" textClass="text-slate-700 font-semibold" disabled={ocupado} onClick={sair} />
-      <BotaoGrande text="Desativar minha conta" bgClass="bg-white" borderClass="border border-red-200" textClass="text-red-700 font-semibold"
+      <BotaoGrande text="Desativar meu cadastro" bgClass="bg-white" borderClass="border border-red-200" textClass="text-red-700 font-semibold"
         disabled={ocupado} isLoading={desativando} onClick={() => void desativar()} />
     </>
   )

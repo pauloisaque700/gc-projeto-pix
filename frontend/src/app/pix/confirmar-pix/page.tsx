@@ -198,18 +198,14 @@ function ConfirmacaoPix({ sessao, usuarioId, erroSessao, recarregar }: {
                 <div className="flex justify-between gap-4"><dt>Agendado para</dt><dd className="text-right">{formatarDataPix(confirmacao.rascunho.dataAgendamento)}</dd></div>
               )}
             </dl>
-            <div className="flex flex-col gap-1">
-              <Input
-                label="Cidade/UF"
-                placeholder="Ex.: Quixadá - CE"
-                icon={<MapPin className="h-5 w-5" />}
-                value={cidade}
-                onChange={(event) => setCidade(event.target.value)}
-              />
-              <p className="text-xs text-slate-600">
-                Localização simulada para a demonstração. Você pode alterar ou limpar este campo.
-              </p>
-            </div>
+            <Input
+              id="cidade-uf"
+              label="Cidade/UF"
+              placeholder="Ex.: Quixadá - CE"
+              icon={<MapPin className="h-5 w-5" aria-hidden="true" />}
+              value={cidade}
+              onChange={(event) => setCidade(event.target.value)}
+            />
           </Card>
         )}
         {erro && <p role="alert" className="text-sm text-red-600">{erro}</p>}
