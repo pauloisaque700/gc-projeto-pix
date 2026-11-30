@@ -36,8 +36,7 @@ public class RepositorioUsuarioEmMemoria implements RepositorioUsuario {
     }
 
     @Override
-    public void remover(Usuario usuario) {
-        usuariosPorId.remove(usuario.getId());
-        idsPorDocumento.remove(usuario.getDocumento());
+    public void desativar(Usuario usuario) {
+        usuario.desativar();
     }
 }

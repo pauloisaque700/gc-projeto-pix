@@ -1,6 +1,7 @@
 import { ReactNode } from 'react';
 
 interface InputProps {
+  id?: string;
   label: string;
   placeholder: string;
   icon: ReactNode;
@@ -10,6 +11,7 @@ interface InputProps {
 }
 
 export default function Input({
+  id,
   label,
   placeholder,
   icon,
@@ -19,12 +21,13 @@ export default function Input({
 }: InputProps) {
   return (
     <div className="flex flex-col gap-2 w-full font-sans">
-      <label className="text-sm font-semibold text-slate-700">{label}</label>
+      <label htmlFor={id} className="text-sm font-semibold text-slate-700">{label}</label>
       <div className="relative flex items-center">
         <div className="absolute left-4 text-slate-400 flex items-center justify-center">
           {icon}
         </div>
         <input
+          id={id}
           type={type}
           placeholder={placeholder}
           value={value} // Controla o texto

@@ -18,7 +18,8 @@ import {
 } from "lucide-react"
 import Tela from "../../components/Tela"
 import Card from "../../components/Card"
-import { formatarDataPix, formatarMoeda, linkDetalhesPix } from "../../lib/pix"
+import StatusPixBadge from "../../components/StatusPixBadge"
+import { dataReferenciaPix, formatarDiaPix, formatarMoeda, linkDetalhesPix, tituloTransferenciaPix, transferenciaNeutra, valorTransferenciaPix } from "../../lib/pix"
 import { useDadosDaSessao } from "../../lib/use-dados-da-sessao"
 import { useExtratoPix } from "../../lib/use-extrato-pix"
 
@@ -62,9 +63,10 @@ export default function Inicio() {
           <button
             type="button"
             onClick={() => router.push("/notificacao")}
-            className="w-11 h-11 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] flex items-center justify-center relative"
+            aria-label="Notificações"
+            className="w-11 h-11 rounded-full bg-[#161F31] border border-[#263650] hover:bg-[#263650] flex items-center justify-center"
           >
-            <Bell className="w-5 h-5 text-white" strokeWidth={2} />
+            <Bell className="w-5 h-5 text-[#00E889]" strokeWidth={2} />
           </button>
         </div>
 
@@ -76,7 +78,7 @@ export default function Inicio() {
         >
           <div className="flex flex-col">
             <div className="flex items-center justify-between">
-              <span className="text-xl text-[#4F46E5]">SALDO DISPONÍVEL</span>
+              <span className="text-xl text-slate-300">SALDO DISPONÍVEL</span>
               <Eye className="w-7 h-7 text-slate-400" strokeWidth={2} />
             </div>
 
@@ -104,10 +106,10 @@ export default function Inicio() {
             type="button"
             onClick={() => router.push("/pix/transferir-pix")}
             disabled={!dados.contas.some((item) => item.status === "ATIVA")}
-            className="h-[132px] rounded-[26px] bg-[#4F46E5] hover:bg-[#4338CA] p-5 flex flex-col items-start justify-between disabled:opacity-60"
+            className="h-[132px] rounded-[26px] bg-[#161F31] border border-[#263650] hover:bg-[#263650] p-5 flex flex-col items-start justify-between disabled:opacity-60"
           >
             <div className="w-14 h-14 rounded-[17px] bg-[#0B3A3B] flex items-center justify-center">
-              <ArrowUp className="w-8 h-8" strokeWidth={2.5} />
+              <ArrowUp className="w-8 h-8 text-[#00E889]" strokeWidth={2.5} />
             </div>
             <span className="text-xl font-bold text-white">Enviar PIX</span>
           </button>
@@ -115,11 +117,11 @@ export default function Inicio() {
           <button
             type="button"
             disabled
-            title="Recebimento externo disponível apenas para simulação na API"
-            className="h-[132px] rounded-[26px] bg-[#4F46E5] p-5 flex flex-col items-start justify-between opacity-60"
+            title="Recebimento externo indisponível nesta tela"
+            className="h-[132px] rounded-[26px] bg-[#161F31] border border-[#263650] p-5 flex flex-col items-start justify-between opacity-60"
           >
             <div className="w-14 h-14 rounded-[17px] bg-[#0B3A3B] flex items-center justify-center">
-              <ArrowDown className="w-8 h-8" strokeWidth={2.5} />
+              <ArrowDown className="w-8 h-8 text-[#00E889]" strokeWidth={2.5} />
             </div>
             <span className="text-xl font-bold text-white">Receber PIX</span>
           </button>
@@ -127,10 +129,10 @@ export default function Inicio() {
           <button
             type="button"
             onClick={() => router.push("/pix/minhas-chaves-pix")}
-            className="h-[132px] rounded-[26px] bg-[#4F46E5] hover:bg-[#4338CA] p-5 flex flex-col items-start justify-between"
+            className="h-[132px] rounded-[26px] bg-[#161F31] border border-[#263650] hover:bg-[#263650] p-5 flex flex-col items-start justify-between"
           >
             <div className="w-14 h-14 rounded-[17px]  bg-[#0B3A3B] flex items-center justify-center">
-              <KeyRound className="w-8 h-8" strokeWidth={2.5} />
+              <KeyRound className="w-8 h-8 text-[#00E889]" strokeWidth={2.5} />
             </div>
             <span className="text-xl font-bold text-white">Minhas Chaves</span>
           </button>
@@ -138,10 +140,10 @@ export default function Inicio() {
           <button
             type="button"
             onClick={() => router.push("/conta/minhas-contas-bancarias")}
-            className="h-[132px] rounded-[26px] bg-[#4F46E5] hover:bg-[#4338CA] p-5 flex flex-col items-start justify-between"
+            className="h-[132px] rounded-[26px] bg-[#161F31] border border-[#263650] hover:bg-[#263650] p-5 flex flex-col items-start justify-between"
           >
             <div className="w-14 h-14 rounded-[17px] bg-[#0B3A3B] flex items-center justify-center">
-              <CreditCard className="w-8 h-8" strokeWidth={2.5} />
+              <CreditCard className="w-8 h-8 text-[#00E889]" strokeWidth={2.5} />
             </div>
             <span className="text-xl font-bold text-white">Minhas Contas</span>
           </button>
@@ -150,11 +152,11 @@ export default function Inicio() {
         <div className="mt-10">
           <div className="flex items-center justify-between mb-5">
             <h2 className="text-2xl font-bold text-slate-900">
-              Últimas transações
+              PIX recentes
             </h2>
             {conta && (
-              <Link href={`/conta/historico-transacoes?contaId=${encodeURIComponent(conta.id)}`} className="text-lg font-bold text-[#4F46E5]">
-                Ver tudo
+              <Link href={`/conta/historico-transacoes?contaId=${encodeURIComponent(conta.id)}`} className="text-sm font-bold text-emerald-800">
+                Extrato completo
               </Link>
             )}
           </div>
@@ -175,10 +177,14 @@ export default function Inicio() {
                     : <ArrowUpRight className="h-6 w-6 text-[#FF5B65]" />}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <span className="block font-bold text-slate-900">{recebido ? "PIX recebido" : "PIX enviado"}</span>
-                  <span className="text-sm text-slate-500">{formatarDataPix(item.realizadaEm)}</span>
+                  <span className="block font-bold text-slate-900">{tituloTransferenciaPix(item, recebido)}</span>
+                  <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-bold uppercase tracking-wide text-slate-700">{recebido ? "Recebido" : "Enviado"}</span>
+                    <StatusPixBadge transferencia={item} />
+                  </span>
+                  <span className="text-sm text-slate-500">{formatarDiaPix(dataReferenciaPix(item))}</span>
                 </div>
-                <span className="font-semibold">{formatarMoeda(recebido ? item.valor : -item.valor)}</span>
+                <span className={`font-semibold ${transferenciaNeutra(item) ? "text-slate-700" : ""}`}>{formatarMoeda(valorTransferenciaPix(item, recebido))}</span>
               </Link>
             )
           })}

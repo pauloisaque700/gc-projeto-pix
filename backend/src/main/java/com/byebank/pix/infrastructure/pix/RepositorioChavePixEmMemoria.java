@@ -1,5 +1,7 @@
 package com.byebank.pix.infrastructure.pix;
 
+import com.byebank.pix.application.comum.RecursoNaoEncontradoException;
+import com.byebank.pix.application.comum.RegraDeNegocioException;
 import com.byebank.pix.domain.pix.ChavePix;
 import com.byebank.pix.domain.pix.RepositorioChavePix;
 import org.springframework.context.annotation.Profile;
@@ -18,10 +20,25 @@ public class RepositorioChavePixEmMemoria implements RepositorioChavePix {
     private final Map<String, UUID> idsPorValor = new ConcurrentHashMap<>();
 
     @Override
-    public ChavePix salvar(ChavePix chave) {
-        chavesPorId.put(chave.getId(), chave);
+    public synchronized ChavePix salvar(ChavePix chave) {
+        UUID idExistente = idsPorValor.get(chave.getValor());
+        if (idExistente != null && !idExistente.equals(chave.getId())) {
+            throw new RegraDeNegocioException("Esta chave PIX já está associada a outra conta.");
+        }
+        ChavePix anterior = chavesPorId.put(chave.getId(), chave);
+        if (anterior != null) {
+            idsPorValor.remove(anterior.getValor(), chave.getId());
+        }
         idsPorValor.put(chave.getValor(), chave.getId());
         return chave;
+    }
+
+    @Override
+    public synchronized ChavePix atualizar(ChavePix chave) {
+        if (!chavesPorId.containsKey(chave.getId())) {
+            throw new RecursoNaoEncontradoException("Chave PIX não encontrada.");
+        }
+        return salvar(chave);
     }
 
     @Override
@@ -30,13 +47,13 @@ public class RepositorioChavePixEmMemoria implements RepositorioChavePix {
     }
 
     @Override
-    public Optional<ChavePix> buscarPorValor(String valor) {
+    public synchronized Optional<ChavePix> buscarPorValor(String valor) {
         UUID id = idsPorValor.get(valor);
         return id == null ? Optional.empty() : Optional.ofNullable(chavesPorId.get(id));
     }
 
     @Override
-    public boolean existePorValor(String valor) {
+    public synchronized boolean existePorValor(String valor) {
         return idsPorValor.containsKey(valor);
     }
 
@@ -48,8 +65,10 @@ public class RepositorioChavePixEmMemoria implements RepositorioChavePix {
     }
 
     @Override
-    public void remover(ChavePix chave) {
-        chavesPorId.remove(chave.getId());
-        idsPorValor.remove(chave.getValor());
+    public synchronized void remover(ChavePix chave) {
+        ChavePix removida = chavesPorId.remove(chave.getId());
+        if (removida != null) {
+            idsPorValor.remove(removida.getValor(), chave.getId());
+        }
     }
 }

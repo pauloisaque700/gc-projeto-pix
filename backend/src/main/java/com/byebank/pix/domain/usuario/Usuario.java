@@ -13,9 +13,10 @@ public final class Usuario {
     private Email email;
     private Telefone telefone;
     private Instant atualizadoEm;
+    private volatile StatusUsuario status;
 
     private Usuario(UUID id, String nomeCompleto, Documento documento, Email email, Telefone telefone,
-                    Instant criadoEm, Instant atualizadoEm) {
+                    Instant criadoEm, Instant atualizadoEm, StatusUsuario status) {
         this.id = Objects.requireNonNull(id, "O identificador é obrigatório.");
         this.nomeCompleto = validarNome(nomeCompleto);
         this.documento = Objects.requireNonNull(documento, "O documento é obrigatório.");
@@ -23,16 +24,26 @@ public final class Usuario {
         this.telefone = Objects.requireNonNull(telefone, "O telefone é obrigatório.");
         this.criadoEm = Objects.requireNonNull(criadoEm, "A data de criação é obrigatória.");
         this.atualizadoEm = Objects.requireNonNull(atualizadoEm, "A data de atualização é obrigatória.");
+        this.status = Objects.requireNonNull(status, "O status é obrigatório.");
     }
 
     public static Usuario cadastrar(String nomeCompleto, Documento documento, Email email, Telefone telefone) {
         Instant agora = Instant.now();
-        return new Usuario(UUID.randomUUID(), nomeCompleto, documento, email, telefone, agora, agora);
+        return new Usuario(UUID.randomUUID(), nomeCompleto, documento, email, telefone, agora, agora, StatusUsuario.ATIVO);
     }
 
     public static Usuario reconstituir(UUID id, String nomeCompleto, Documento documento, Email email,
-                                       Telefone telefone, Instant criadoEm, Instant atualizadoEm) {
-        return new Usuario(id, nomeCompleto, documento, email, telefone, criadoEm, atualizadoEm);
+                                       Telefone telefone, Instant criadoEm, Instant atualizadoEm, StatusUsuario status) {
+        return new Usuario(id, nomeCompleto, documento, email, telefone, criadoEm, atualizadoEm, status);
+    }
+
+    public void desativar() {
+        atualizadoEm = Instant.now();
+        status = StatusUsuario.INATIVO;
+    }
+
+    public StatusUsuario getStatus() {
+        return status;
     }
 
     public void atualizarDados(String nomeCompleto, Email email, Telefone telefone) {

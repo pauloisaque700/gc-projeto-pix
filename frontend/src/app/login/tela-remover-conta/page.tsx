@@ -96,7 +96,7 @@ function ConfirmarRemocao({ sessao, conta, voltarPara, carregando, erroDaConta, 
 
   return (
     <Tela>
-      <SmartphoneHeader title="Remover Conta" backToUrl={removendo ? '' : voltarPara} />
+      <SmartphoneHeader title="Excluir conta bancária" backToUrl={removendo ? '' : voltarPara} />
 
       {carregando && <p role="status" className="text-center text-sm text-slate-500">Carregando conta...</p>}
       {mensagem && <p role="alert" className="text-center text-sm text-red-600">{mensagem}</p>}
@@ -111,7 +111,7 @@ function ConfirmarRemocao({ sessao, conta, voltarPara, carregando, erroDaConta, 
             <AlertCircle className="w-10 h-10 stroke-[1.8] text-red-500" />
           </div>
           <h2 className="text-center text-xl font-semibold text-slate-800 leading-snug px-2">
-            Tem certeza que deseja remover esta conta?
+            Tem certeza que deseja excluir esta conta bancária?
           </h2>
 
           <Card>
@@ -126,13 +126,13 @@ function ConfirmarRemocao({ sessao, conta, voltarPara, carregando, erroDaConta, 
                 </span>
               )}
             </div>
-            <p className="text-base font-semibold text-slate-800">Ag {conta.agencia} · Conta {conta.numero}</p>
+            <p className="text-base font-semibold text-slate-900">Agência {conta.agencia} · Número da conta {conta.numero}</p>
           </Card>
 
           <p className="text-center text-sm text-slate-400">Esta ação não pode ser desfeita.</p>
 
           <BotaoGrande
-            text="Remover conta"
+            text="Excluir conta bancária"
             bgClass="bg-red-500 hover:bg-red-600"
             textClass="text-white font-semibold"
             widthClass="w-full"

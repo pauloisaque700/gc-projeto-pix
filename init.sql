@@ -23,7 +23,7 @@ CREATE TABLE usuario (
     ),
     CONSTRAINT ck_usuario_telefone CHECK (telefone REGEXP '^[0-9]{10,11}$'),
     CONSTRAINT ck_usuario_email_normalizado CHECK (email = LOWER(email)),
-    CONSTRAINT ck_usuario_status CHECK (status IN ('ATIVO', 'ENCERRADO'))
+    CONSTRAINT ck_usuario_status CHECK (status IN ('ATIVO', 'INATIVO', 'ENCERRADO'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 CREATE TABLE conta_bancaria (
@@ -31,7 +31,7 @@ CREATE TABLE conta_bancaria (
     usuario_id CHAR(36) NOT NULL,
     agencia VARCHAR(10) NOT NULL,
     numero VARCHAR(20) NOT NULL,
-    saldo DECIMAL(15,2) NOT NULL DEFAULT 0.00,
+    saldo DECIMAL(15,2) NOT NULL DEFAULT 100000.00,
     tipo_conta VARCHAR(20) NOT NULL DEFAULT 'CORRENTE',
     limite_diario DECIMAL(15,2) NOT NULL DEFAULT 1000.00,
     notificacao VARCHAR(10) NULL,
@@ -85,6 +85,7 @@ CREATE TABLE transferencia_pix (
     chave_destino_utilizada VARCHAR(255) NOT NULL,
     valor DECIMAL(15,2) NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'CONCLUIDA',
+    suspeita_original BOOLEAN NOT NULL DEFAULT FALSE,
     origem_externa TEXT NULL,
     latitude DECIMAL(10,8) NULL,
     longitude DECIMAL(11,8) NULL,
@@ -114,7 +115,8 @@ CREATE TABLE transferencia_pix (
     CONSTRAINT ck_transf_status_datas CHECK (
         ((status = 'FALHOU' OR (status = 'PENDENTE' AND data_agendamento IS NOT NULL))
             AND realizada_em IS NULL AND cancelada_em IS NULL)
-        OR (status IN ('CONCLUIDA', 'ESTORNADA') AND realizada_em IS NOT NULL AND cancelada_em IS NULL)
+        OR (status = 'PENDENTE' AND data_agendamento IS NULL AND realizada_em IS NULL AND cancelada_em IS NULL)
+        OR (status IN ('CONCLUIDA', 'SUSPEITA', 'ESTORNADA') AND realizada_em IS NOT NULL AND cancelada_em IS NULL)
         OR (status = 'CANCELADA' AND realizada_em IS NULL AND cancelada_em IS NOT NULL)
     )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

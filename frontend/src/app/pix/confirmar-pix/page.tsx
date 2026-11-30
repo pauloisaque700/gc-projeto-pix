@@ -3,13 +3,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { MapPin } from "lucide-react";
 import Tela from "../../../components/Tela";
 import SmartphoneHeader from "../../../components/SmartphoneHeader";
 import Card from "../../../components/Card";
 import BotaoGrande from "../../../components/BotaoGrande";
+import Input from "../../../components/Input";
 import { ApiError, buscarConta, resolverChavePix, transferirPix, type ChavePixResolvida, type Conta } from "../../../lib/api";
-import { formatarMoeda, limparRascunhoPix, obterRascunhoPix, rotuloConta, salvarRascunhoPix, type RascunhoPix } from "../../../lib/pix";
+import { formatarDataPix, formatarMoeda, limparRascunhoPix, obterRascunhoPix, rotuloConta, salvarRascunhoPix, type RascunhoPix } from "../../../lib/pix";
 import { obterSessaoLocal, type SessaoLocal } from "../../../lib/session";
+import { salvarLocalizacaoPix } from "../../../lib/localizacao";
+import { registrarNotificacaoPix } from "../../../lib/notificacoes";
 import { useDadosDaSessao } from "../../../lib/use-dados-da-sessao";
 
 interface Confirmacao {
@@ -66,6 +70,7 @@ function ConfirmacaoPix({ sessao, usuarioId, erroSessao, recarregar }: {
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [resultadoIncerto, setResultadoIncerto] = useState(false);
+  const [cidade, setCidade] = useState("Quixadá - CE");
   const envioOcupado = useRef(false);
   const confirmacaoAtiva = useRef(false);
 
@@ -138,10 +143,17 @@ function ConfirmacaoPix({ sessao, usuarioId, erroSessao, recarregar }: {
         contaOrigemId: atual.origem.id,
         chaveDestino: atual.destino.valor,
         valor: rascunho.valor,
+        dataAgendamento: rascunho.dataAgendamento ?? null,
       });
       if (!confirmacaoContinuaNaSessao()) return;
+      salvarLocalizacaoPix(transferencia.id, cidade);
+      registrarNotificacaoPix(atual.origem.usuarioId, transferencia);
       concluido = true;
-      router.replace(`/pix/pix-realizado?id=${encodeURIComponent(transferencia.id)}`);
+      if (transferencia.status === "PENDENTE") {
+        router.replace(`/pix/detalhes-pix?id=${encodeURIComponent(transferencia.id)}&contaId=${encodeURIComponent(atual.origem.id)}`);
+      } else {
+        router.replace(`/pix/pix-realizado?id=${encodeURIComponent(transferencia.id)}`);
+      }
     } catch (error) {
       if (!confirmacaoContinuaNaSessao()) return;
       if (envioIniciado && (!(error instanceof ApiError) || error.status >= 500)) {
@@ -182,7 +194,18 @@ function ConfirmacaoPix({ sessao, usuarioId, erroSessao, recarregar }: {
               <div className="flex justify-between gap-4"><dt>Para</dt><dd className="text-right font-semibold">{confirmacao.destino.nomeTitular}</dd></div>
               <div className="flex justify-between gap-4"><dt>Chave PIX</dt><dd className="break-all text-right">{confirmacao.destino.valor}</dd></div>
               <div className="flex justify-between gap-4"><dt>Origem</dt><dd className="text-right">{rotuloConta(confirmacao.origem)}</dd></div>
+              {confirmacao.rascunho.dataAgendamento && (
+                <div className="flex justify-between gap-4"><dt>Agendado para</dt><dd className="text-right">{formatarDataPix(confirmacao.rascunho.dataAgendamento)}</dd></div>
+              )}
             </dl>
+            <Input
+              id="cidade-uf"
+              label="Cidade/UF"
+              placeholder="Ex.: Quixadá - CE"
+              icon={<MapPin className="h-5 w-5" aria-hidden="true" />}
+              value={cidade}
+              onChange={(event) => setCidade(event.target.value)}
+            />
           </Card>
         )}
         {erro && <p role="alert" className="text-sm text-red-600">{erro}</p>}

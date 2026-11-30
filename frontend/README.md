@@ -17,7 +17,7 @@ Para rodar os três serviços juntos, use o [Docker Compose na raiz](../README.m
 
 ## Acesso à demonstração
 
-Cadastre um usuário pela interface. O cadastro guarda o ID no `localStorage` deste navegador para simular a sessão. O formulário de e-mail e senha ainda não autentica no backend.
+Cadastre um usuário pela interface. O cadastro guarda o ID no `localStorage` deste navegador para simular a sessão. No perfil, copie o **ID do usuário** para entrar novamente pela tela de login após usar **Sair**. A opção **Desativar minha conta** encerra a sessão e impede nova entrada com aquele ID.
 
 ## Verificações
 

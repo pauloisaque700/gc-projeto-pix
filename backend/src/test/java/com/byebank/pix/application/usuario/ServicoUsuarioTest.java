@@ -1,6 +1,5 @@
 package com.byebank.pix.application.usuario;
 
-import com.byebank.pix.application.comum.RecursoNaoEncontradoException;
 import com.byebank.pix.application.comum.RegraDeNegocioException;
 import com.byebank.pix.application.conta.CadastroContaBancariaCommand;
 import com.byebank.pix.application.conta.ServicoContaBancaria;
@@ -13,6 +12,7 @@ import com.byebank.pix.domain.conta.ContaBancaria;
 import com.byebank.pix.domain.pix.ChavePix;
 import com.byebank.pix.domain.pix.TipoChavePix;
 import com.byebank.pix.domain.pix.TransferenciaPix;
+import com.byebank.pix.domain.usuario.StatusUsuario;
 import com.byebank.pix.domain.usuario.TipoDocumento;
 import com.byebank.pix.domain.usuario.Usuario;
 import com.byebank.pix.infrastructure.conta.RepositorioContaBancariaEmMemoria;
@@ -23,12 +23,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ServicoUsuarioTest {
     private RepositorioUsuarioEmMemoria repositorioUsuario;
@@ -50,8 +48,8 @@ class ServicoUsuarioTest {
                 repositorioConta, repositorioUsuario, repositorioChave, repositorioTransferencia
         );
         servicoChave = new ServicoChavePix(repositorioChave, repositorioConta, repositorioUsuario);
-        servicoTransferencia = new ServicoTransferenciaPix(repositorioConta, repositorioChave, repositorioTransferencia);
-        servicoUsuario = new ServicoUsuario(repositorioUsuario, servicoConta);
+        servicoTransferencia = new ServicoTransferenciaPix(repositorioConta, repositorioChave, repositorioTransferencia, repositorioUsuario);
+        servicoUsuario = new ServicoUsuario(repositorioUsuario);
     }
 
     @Test
@@ -84,7 +82,7 @@ class ServicoUsuarioTest {
     }
 
     @Test
-    void deveRemoverUsuarioEmCascataComContasChavesETransferencias() {
+    void deveDesativarUsuarioPreservandoSuasContasChavesETransferencias() {
         Usuario usuario = servicoUsuario.cadastrar(comandoPadrao());
         ContaBancaria conta1 = criarConta(usuario);
         ContaBancaria conta2 = criarConta(usuario);
@@ -93,54 +91,51 @@ class ServicoUsuarioTest {
         TransferenciaPix recebimento = receberExterno("c1@exemplo.com", "100.00");
         TransferenciaPix entreContas = transferir(conta1, "c2@exemplo.com", "40.00");
 
-        servicoUsuario.remover(usuario.getId());
+        servicoUsuario.desativar(usuario.getId());
 
-        assertThrows(RecursoNaoEncontradoException.class, () -> servicoUsuario.buscarPorId(usuario.getId()));
-        assertTrue(repositorioConta.buscarPorId(conta1.getId()).isEmpty());
-        assertTrue(repositorioConta.buscarPorId(conta2.getId()).isEmpty());
-        assertTrue(repositorioChave.buscarPorId(chave1.getId()).isEmpty());
-        assertTrue(repositorioChave.buscarPorId(chave2.getId()).isEmpty());
-        assertFalse(repositorioChave.existePorValor("c1@exemplo.com"));
-        assertFalse(repositorioChave.existePorValor("c2@exemplo.com"));
-        assertTrue(repositorioTransferencia.buscarPorId(recebimento.getId()).isEmpty());
-        assertTrue(repositorioTransferencia.buscarPorId(entreContas.getId()).isEmpty());
+        assertEquals(StatusUsuario.INATIVO, servicoUsuario.buscarPorId(usuario.getId()).getStatus());
+        assertEquals(2, servicoConta.listarPorUsuario(usuario.getId()).size());
+        assertEquals(chave1, servicoChave.buscarPorValor("c1@exemplo.com"));
+        assertEquals(chave2, servicoChave.buscarPorValor("c2@exemplo.com"));
+        assertEquals(recebimento, servicoTransferencia.buscarPorId(recebimento.getId()));
+        assertEquals(entreContas, servicoTransferencia.buscarPorId(entreContas.getId()));
     }
 
     @Test
-    void deveRemoverUsuarioSemContasNormalmente() {
+    void deveDesativarUsuarioSemContasEImpedirReentrada() {
         Usuario usuario = servicoUsuario.cadastrar(comandoPadrao());
 
-        assertDoesNotThrow(() -> servicoUsuario.remover(usuario.getId()));
-
-        assertThrows(RecursoNaoEncontradoException.class, () -> servicoUsuario.buscarPorId(usuario.getId()));
+        servicoUsuario.desativar(usuario.getId());
+        servicoUsuario.desativar(usuario.getId());
+        assertThrows(RegraDeNegocioException.class, () -> servicoUsuario.validarSessaoLocal(usuario.getId()));
     }
 
     @Test
-    void deveApagarTransferenciaCruzadaEManterSaldoDaContaDoOutroUsuario() {
+    void devePreservarPixExistenteEImpedirNovasMovimentacoesDoInativo() {
         Usuario usuarioA = servicoUsuario.cadastrar(comandoPadrao());
         Usuario usuarioB = servicoUsuario.cadastrar(comandoOutroUsuario());
         ContaBancaria contaA1 = criarConta(usuarioA);
         ContaBancaria contaB1 = criarConta(usuarioB);
         associarEmail(contaA1, "a1@exemplo.com");
-        ChavePix chaveB1 = associarEmail(contaB1, "b1@exemplo.com");
+        associarEmail(contaB1, "b1@exemplo.com");
         receberExterno("a1@exemplo.com", "100.00");
         TransferenciaPix cruzada = transferir(contaA1, "b1@exemplo.com", "30.00");
 
-        servicoUsuario.remover(usuarioA.getId());
+        servicoUsuario.desativar(usuarioA.getId());
 
-        assertThrows(RecursoNaoEncontradoException.class, () -> servicoUsuario.buscarPorId(usuarioA.getId()));
-        assertTrue(repositorioConta.buscarPorId(contaA1.getId()).isEmpty());
-        assertTrue(repositorioTransferencia.buscarPorId(cruzada.getId()).isEmpty());
-
-        ContaBancaria contaB1Preservada = servicoConta.buscarPorId(contaB1.getId());
-        assertEquals("30.00", contaB1Preservada.getSaldo().valor().toPlainString());
-        assertTrue(repositorioChave.buscarPorId(chaveB1.getId()).isPresent());
-        assertTrue(repositorioChave.existePorValor("b1@exemplo.com"));
-        assertTrue(repositorioTransferencia.listarPorConta(contaB1.getId()).isEmpty());
+        assertThrows(RegraDeNegocioException.class, () -> transferir(contaA1, "b1@exemplo.com", "1.00"));
+        assertThrows(RegraDeNegocioException.class, () -> transferir(contaB1, "a1@exemplo.com", "1.00"));
+        assertThrows(RegraDeNegocioException.class, () -> receberExterno("a1@exemplo.com", "1.00"));
+        assertEquals("70.00", contaA1.getSaldo().valor().toPlainString());
+        assertEquals("30.00", contaB1.getSaldo().valor().toPlainString());
+        assertEquals(List.of(cruzada), servicoTransferencia.listarExtrato(contaB1.getId()));
+        assertEquals(2, servicoTransferencia.listarExtrato(contaA1.getId()).size());
     }
 
     private ContaBancaria criarConta(Usuario usuario) {
-        return servicoConta.cadastrar(new CadastroContaBancariaCommand(usuario.getId(), "0001", null));
+        ContaBancaria conta = servicoConta.cadastrar(new CadastroContaBancariaCommand(usuario.getId(), "0001", null));
+        conta.debitar(com.byebank.pix.domain.conta.Dinheiro.de(new BigDecimal("100000.00")));
+        return conta;
     }
 
     private ChavePix associarEmail(ContaBancaria conta, String email) {

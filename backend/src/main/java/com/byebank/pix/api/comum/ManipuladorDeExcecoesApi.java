@@ -2,8 +2,13 @@ package com.byebank.pix.api.comum;
 
 import com.byebank.pix.application.comum.RecursoNaoEncontradoException;
 import com.byebank.pix.application.comum.RegraDeNegocioException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.BadSqlGrammarException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -16,6 +21,13 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class ManipuladorDeExcecoesApi {
+    private static final Logger LOG = LoggerFactory.getLogger(ManipuladorDeExcecoesApi.class);
+
+    @ExceptionHandler({BadSqlGrammarException.class, DataIntegrityViolationException.class})
+    public ResponseEntity<ErroApi> tratarFalhaNoBanco(DataAccessException excecao) {
+        LOG.error("Falha de acesso ao banco de dados", excecao);
+        return resposta(HttpStatus.INTERNAL_SERVER_ERROR, "Não foi possível concluir a operação.", Map.of());
+    }
 
     @ExceptionHandler(RecursoNaoEncontradoException.class)
     public ResponseEntity<ErroApi> tratarNaoEncontrado(RecursoNaoEncontradoException excecao) {

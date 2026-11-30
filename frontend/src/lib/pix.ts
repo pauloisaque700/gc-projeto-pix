@@ -7,6 +7,7 @@ export interface RascunhoPix extends TransferirPixRequest {
 const CHAVE_RASCUNHO = "byebank:pixPendente";
 const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const dataHora = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
+const dataCurta = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" });
 
 export const ROTULOS_TIPO_CHAVE_PIX: Readonly<Record<TipoChavePix, string>> = {
   CPF: "CPF",
@@ -22,6 +23,58 @@ export function formatarMoeda(valor: number) {
 
 export function formatarDataPix(instante: string) {
   return dataHora.format(new Date(instante));
+}
+
+export function formatarDiaPix(instante: string) {
+  return dataCurta.format(new Date(instante));
+}
+
+export function rotuloStatusPix(transferencia: TransferenciaPix) {
+  if (transferencia.status === "PENDENTE") return transferencia.dataAgendamento ? "Agendado" : "Pendente";
+  if (transferencia.status === "CONCLUIDA") return "Concluído";
+  if (transferencia.status === "CANCELADA") return "Cancelado";
+  if (transferencia.status === "SUSPEITA") return "Suspeito";
+  if (transferencia.status === "ESTORNADA") return "Estornado";
+  return "Falhou";
+}
+
+export function pixEfetivado(status: TransferenciaPix["status"]) {
+  return status === "CONCLUIDA" || status === "SUSPEITA";
+}
+
+export function dataReferenciaPix(transferencia: TransferenciaPix) {
+  return transferencia.realizadaEm ?? transferencia.canceladaEm ?? transferencia.criadaEm;
+}
+
+export function tituloTransferenciaPix(transferencia: TransferenciaPix, recebido: boolean) {
+  if (transferencia.status === "PENDENTE") return transferencia.dataAgendamento ? "PIX agendado" : "PIX pendente";
+  if (transferencia.status === "CANCELADA") return "PIX cancelado";
+  if (transferencia.status === "ESTORNADA") return recebido ? "PIX recebido · estornado" : "PIX enviado · estornado";
+  if (transferencia.status === "SUSPEITA") return recebido ? "PIX recebido · suspeito" : "PIX enviado · suspeito";
+  return recebido ? "PIX recebido" : "PIX enviado";
+}
+
+export function statusTransferenciaPix(transferencia: TransferenciaPix, recebido: boolean) {
+  if (transferencia.status === "PENDENTE") {
+    return transferencia.dataAgendamento
+      ? `Agendado para ${formatarDataPix(transferencia.dataAgendamento)}`
+      : recebido ? "Aguardando decisão do remetente" : "Aguardando sua decisão";
+  }
+  if (transferencia.status === "CANCELADA") return "Cancelado";
+  if (transferencia.status === "ESTORNADA") return "Estornado";
+  return undefined;
+}
+
+export function valorTransferenciaPix(transferencia: TransferenciaPix, recebido: boolean) {
+  if (transferencia.status === "PENDENTE" || transferencia.status === "CANCELADA" || transferencia.status === "ESTORNADA") {
+    return transferencia.valor;
+  }
+  return recebido ? transferencia.valor : -transferencia.valor;
+}
+
+export function transferenciaNeutra(transferencia: TransferenciaPix) {
+  return transferencia.status === "PENDENTE" || transferencia.status === "CANCELADA"
+    || transferencia.status === "ESTORNADA";
 }
 
 export function rotuloConta(conta: Conta) {
@@ -62,6 +115,7 @@ export function obterRascunhoPix(usuarioId: string): RascunhoPix | null {
         contaOrigemId: rascunho.contaOrigemId,
         chaveDestino: rascunho.chaveDestino,
         valor: rascunho.valor,
+        dataAgendamento: typeof rascunho.dataAgendamento === "string" ? rascunho.dataAgendamento : null,
       };
     }
   } catch {
@@ -75,7 +129,7 @@ export function limparRascunhoPix() {
 }
 
 export function pixMaisRecentes(transferencias: TransferenciaPix[]) {
-  return [...transferencias].sort((a, b) => Date.parse(b.realizadaEm) - Date.parse(a.realizadaEm));
+  return [...transferencias].sort((a, b) => Date.parse(dataReferenciaPix(b)) - Date.parse(dataReferenciaPix(a)));
 }
 
 export function linkDetalhesPix(id: string, contaId?: string) {

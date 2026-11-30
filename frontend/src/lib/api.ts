@@ -15,7 +15,7 @@ export class ApiError extends Error {
   status: number;
   campos: Record<string, string>;
 
-  constructor(erro: ErroApi) {
+  constructor(erro: Pick<ErroApi, "status" | "mensagem" | "campos">) {
     super(erro.mensagem);
     this.name = "ApiError";
     this.status = erro.status;
@@ -46,10 +46,17 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const dados = await response.json().catch(() => null);
 
   if (!response.ok) {
+    if (response.status >= 500) {
+      throw new ApiError({
+        status: response.status,
+        mensagem: "Não foi possível concluir a operação.",
+        campos: {},
+      });
+    }
     if (dados && typeof dados === "object" && "mensagem" in dados) {
       throw new ApiError(dados as ErroApi);
     }
-    throw new Error(`Erro inesperado ao chamar ${path} (status ${response.status}).`);
+    throw new Error("Não foi possível concluir a operação.");
   }
 
   if (dados === null) {
@@ -100,6 +107,13 @@ export function associarChavePix(dados: ValidarChavePixRequest & { contaId: stri
   });
 }
 
+export function atualizarChavePix(id: string, dados: { tipo: TipoChavePix; valor: string }) {
+  return request<ChavePixResponse>(`/api/chaves-pix/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify(dados),
+  });
+}
+
 export function gerarChavePixAleatoria(contaId: string) {
   return request<ChavePixResponse>("/api/chaves-pix/aleatoria", {
     method: "POST",
@@ -126,6 +140,7 @@ export interface UsuarioResponse {
   telefone: string;
   criadoEm: string;
   atualizadoEm: string;
+  status: "ATIVO" | "INATIVO";
 }
 
 export interface CriarUsuarioRequest {
@@ -151,6 +166,14 @@ export function criarUsuario(dados: CriarUsuarioRequest) {
 
 export function buscarUsuario(id: string) {
   return request<UsuarioResponse>(`/api/usuarios/${id}`, { cache: "no-store" });
+}
+
+export function entrarNaSessaoLocal(id: string) {
+  return request<UsuarioResponse>(`/api/usuarios/${encodeURIComponent(id)}/sessao-local`, { method: "POST" });
+}
+
+export function desativarUsuario(id: string) {
+  return request<void>(`/api/usuarios/${encodeURIComponent(id)}/desativar`, { method: "PATCH" });
 }
 
 export function atualizarUsuario(id: string, dados: AtualizarUsuarioRequest) {
@@ -235,6 +258,13 @@ export function definirNotificacao(id: string, canal: "EMAIL" | "SMS" | null): P
   });
 }
 
+export function desbloquearConta(id: string, senha: string): Promise<Conta> {
+  return request<Conta>(`/api/contas/${encodeURIComponent(id)}/desbloquear`, {
+    method: "PATCH",
+    body: JSON.stringify({ senha }),
+  });
+}
+
 export interface ChavePixResolvida {
   chaveId: string;
   tipo: TipoChavePix;
@@ -247,6 +277,7 @@ export interface TransferirPixRequest {
   contaOrigemId: string;
   chaveDestino: string;
   valor: number;
+  dataAgendamento?: string | null;
 }
 
 export interface TransferenciaPix {
@@ -257,7 +288,11 @@ export interface TransferenciaPix {
   valor: number;
   recebimentoExterno: boolean;
   origemExterna: string | null;
-  realizadaEm: string;
+  criadaEm: string;
+  dataAgendamento: string | null;
+  realizadaEm: string | null;
+  canceladaEm: string | null;
+  status: "PENDENTE" | "CONCLUIDA" | "SUSPEITA" | "CANCELADA" | "ESTORNADA" | "FALHOU";
 }
 
 export function resolverChavePix(valor: string) {
@@ -274,6 +309,27 @@ export function transferirPix(dados: TransferirPixRequest) {
 
 export function buscarTransferenciaPix(id: string) {
   return request<TransferenciaPix>(`/api/pix/transferencias/${encodeURIComponent(id)}`, { cache: "no-store" });
+}
+
+export function decidirTransferenciaPix(id: string, contaOrigemId: string, decisao: "CANCELAR" | "CONTINUAR") {
+  return request<TransferenciaPix>(`/api/pix/transferencias/${encodeURIComponent(id)}/decisao`, {
+    method: "PATCH",
+    body: JSON.stringify({ contaOrigemId, decisao }),
+  });
+}
+
+export function executarTransferenciaAgendada(id: string, contaOrigemId: string) {
+  return request<TransferenciaPix>(`/api/pix/transferencias/${encodeURIComponent(id)}/executar`, {
+    method: "POST",
+    body: JSON.stringify({ contaOrigemId }),
+  });
+}
+
+export function estornarTransferenciaPix(id: string, contaOrigemId: string) {
+  return request<TransferenciaPix>(`/api/pix/transferencias/${encodeURIComponent(id)}/estornar`, {
+    method: "POST",
+    body: JSON.stringify({ contaOrigemId }),
+  });
 }
 
 export function listarExtratoPix(contaId: string) {

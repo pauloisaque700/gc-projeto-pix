@@ -11,6 +11,7 @@ import com.byebank.pix.domain.pix.TipoChavePix;
 import com.byebank.pix.domain.usuario.RepositorioUsuario;
 import com.byebank.pix.domain.usuario.Usuario;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -52,21 +53,40 @@ public class ServicoChavePix {
         garantirLimiteDeChaves(conta.getId());
 
         ChavePix chave = FabricaChavePix.criar(comando.tipo(), comando.valor());
+        validarChaveParaConta(conta, chave, null);
+        chave.associar(conta.getId());
+        return repositorioChave.salvar(chave);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public ChavePix atualizar(UUID id, TipoChavePix tipo, String valor) {
+        ContaBancaria conta = bloquearContaOuFalhar(buscarPorId(id).getContaId());
+        ChavePix atual = buscarPorId(id);
+        ChavePix editada = FabricaChavePix.editar(atual, tipo, valor);
+        if (tipo == TipoChavePix.ALEATORIA
+                && (atual.getTipo() != tipo || !editada.getValor().equals(atual.getValor()))) {
+            throw new RegraDeNegocioException("Use a geração automática para criar uma chave aleatória.");
+        }
+        validarChaveParaConta(conta, editada, atual.getValor());
+        editada.associar(conta.getId());
+        return repositorioChave.atualizar(editada);
+    }
+
+    private void validarChaveParaConta(ContaBancaria conta, ChavePix chave, String valorAtual) {
+        TipoChavePix tipo = chave.getTipo();
         if (!chave.validar()) {
             throw new RegraDeNegocioException(
-                    "A chave PIX informada é inválida para o tipo " + comando.tipo() + ".");
+                    "A chave PIX informada é inválida para o tipo " + tipo + ".");
         }
 
-        if (comando.tipo() == TipoChavePix.CPF || comando.tipo() == TipoChavePix.CNPJ) {
+        if (tipo == TipoChavePix.CPF || tipo == TipoChavePix.CNPJ) {
             garantirChavePertenceAoTitular(conta, chave);
         }
 
-        if (repositorioChave.existePorValor(chave.getValor())) {
+        if (!chave.getValor().equals(valorAtual) && repositorioChave.existePorValor(chave.getValor())) {
             throw new RegraDeNegocioException("Esta chave PIX já está associada a outra conta.");
         }
 
-        chave.associar(conta.getId());
-        return repositorioChave.salvar(chave);
     }
 
     @Transactional

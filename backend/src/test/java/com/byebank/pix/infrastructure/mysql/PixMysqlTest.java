@@ -163,6 +163,139 @@ class PixMysqlTest {
         }
     }
 
+    @Test
+    void deveCancelarAgendamentoSemMovimentarSaldosNoMysql() throws Exception {
+        try (var api = new Api()) {
+            var origem = api.criarConta("agenda-cancelada-a", "0372");
+            var destino = api.criarConta("agenda-cancelada-b", "0373");
+            api.creditar(origem, "100.00");
+            String agendamento = java.time.Instant.now().plusSeconds(3600).toString();
+            var agendada = api.esperar(201, "POST", "/api/pix/transferencias",
+                    transferenciaAgendada(origem, destino.chave(), "30.00", agendamento));
+            assertEquals("PENDENTE", agendada.path("status").asString());
+            api.verificarSaldos(origem, "100.00", destino, "0.00");
+
+            String rota = "/api/pix/transferencias/" + agendada.path("id").asString();
+            String decisao = "{\"contaOrigemId\":\"%s\",\"decisao\":\"%s\"}";
+            api.esperar(422, "PATCH", rota + "/decisao", decisao.formatted(origem.id(), "CONTINUAR"));
+            api.esperar(200, "PATCH", rota + "/decisao", decisao.formatted(origem.id(), "CANCELAR"));
+            assertEquals("CANCELADA", api.esperar(200, "GET", rota, null).path("status").asString());
+            api.verificarSaldos(origem, "100.00", destino, "0.00");
+        }
+    }
+
+    @Test
+    void deveRecusarAutorizacaoPendenteSeTitularFoiDesativadoSemMovimentarSaldosNoMysql() throws Exception {
+        try (var api = new Api()) {
+            var origem = api.criarConta("titular-inativo-auth-a", "0390");
+            var destino = api.criarConta("titular-inativo-auth-b", "0391");
+            api.creditar(origem, "25000.00");
+            var pendente = api.esperar(201, "POST", "/api/pix/transferencias",
+                    transferencia(origem, destino.chave(), "25000.00"));
+            assertEquals("PENDENTE", pendente.path("status").asString());
+            api.esperar(204, "DELETE", "/api/usuarios/" + destino.usuarioId(), null);
+            api.verificarSaldos(origem, "25000.00", destino, "0.00");
+
+            String rota = "/api/pix/transferencias/" + pendente.path("id").asString();
+            api.esperar(422, "PATCH", rota + "/decisao",
+                    "{\"contaOrigemId\":\"%s\",\"decisao\":\"CONTINUAR\"}".formatted(origem.id()));
+            assertEquals("PENDENTE", api.esperar(200, "GET", rota, null).path("status").asString());
+            api.verificarSaldos(origem, "25000.00", destino, "0.00");
+        }
+    }
+
+    @Test
+    void deveRecusarExecucaoAgendadaSeTitularFoiDesativadoSemMovimentarSaldosNoMysql() throws Exception {
+        try (var api = new Api()) {
+            var origem = api.criarConta("titular-inativo-exec-a", "0392");
+            var destino = api.criarConta("titular-inativo-exec-b", "0393");
+            api.creditar(origem, "100.00");
+            String agendamento = java.time.Instant.now().plusSeconds(3600).toString();
+            var agendada = api.esperar(201, "POST", "/api/pix/transferencias",
+                    transferenciaAgendada(origem, destino.chave(), "30.00", agendamento));
+            api.esperar(204, "DELETE", "/api/usuarios/" + origem.usuarioId(), null);
+            api.esperar(422, "POST", "/api/pix/transferencias/" + agendada.path("id").asString() + "/executar",
+                    "{\"contaOrigemId\":\"%s\"}".formatted(origem.id()));
+            assertEquals("PENDENTE", api.esperar(200, "GET",
+                    "/api/pix/transferencias/" + agendada.path("id").asString(), null).path("status").asString());
+            api.verificarSaldos(origem, "100.00", destino, "0.00");
+        }
+    }
+
+    @Test
+    void deveAgendarExecutarEEstornarPersistindoNoMysql() throws Exception {
+        String transferenciaId;
+        ContaTeste origem;
+        ContaTeste destino;
+        try (var api = new Api()) {
+            origem = api.criarConta("agenda-pix-a", "0370");
+            destino = api.criarConta("agenda-pix-b", "0371");
+            api.creditar(origem, "100.00");
+            String agendamento = java.time.Instant.now().plusSeconds(3600)
+                    .truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
+            var agendada = api.esperar(201, "POST", "/api/pix/transferencias",
+                    transferenciaAgendada(origem, destino.chave(), "30.00", agendamento));
+            transferenciaId = agendada.path("id").asString();
+            assertEquals("PENDENTE", agendada.path("status").asString());
+            assertEquals(agendamento, agendada.path("dataAgendamento").asString());
+            api.verificarSaldos(origem, "100.00", destino, "0.00");
+            assertEquals("PENDENTE", api.esperar(200, "GET",
+                    "/api/pix/transferencias/" + transferenciaId, null).path("status").asString());
+            api.esperar(422, "PATCH", "/api/pix/transferencias/" + transferenciaId + "/decisao",
+                    "{\"contaOrigemId\":\"%s\",\"decisao\":\"CONTINUAR\"}".formatted(origem.id()));
+            api.verificarSaldos(origem, "100.00", destino, "0.00");
+            api.esperar(422, "POST", "/api/pix/transferencias/" + transferenciaId + "/estornar",
+                    "{\"contaOrigemId\":\"%s\"}".formatted(origem.id()));
+            var executada = api.esperar(200, "POST", "/api/pix/transferencias/" + transferenciaId + "/executar",
+                    "{\"contaOrigemId\":\"%s\"}".formatted(origem.id()));
+            assertEquals("CONCLUIDA", executada.path("status").asString());
+            api.verificarSaldos(origem, "70.00", destino, "30.00");
+        }
+        try (var api = new Api()) {
+            var pix = api.esperar(200, "GET", "/api/pix/transferencias/" + transferenciaId, null);
+            assertEquals("CONCLUIDA", pix.path("status").asString());
+            assertEquals(origem.id(), pix.path("contaOrigemId").asString());
+            String pedido = "{\"contaOrigemId\":\"%s\"}".formatted(origem.id());
+            var estornada = api.esperar(200, "POST", "/api/pix/transferencias/" + transferenciaId + "/estornar",
+                    pedido);
+            assertEquals("ESTORNADA", estornada.path("status").asString());
+            assertEquals("CONCLUIDO", api.jdbc.sql("SELECT status FROM estorno_pix WHERE transferencia_id = :id")
+                    .param("id", transferenciaId).query(String.class).single());
+            assertEquals(new BigDecimal("30.00"), api.jdbc.sql("SELECT valor FROM estorno_pix WHERE transferencia_id = :id")
+                    .param("id", transferenciaId).query(BigDecimal.class).single());
+            api.esperar(422, "POST", "/api/pix/transferencias/" + transferenciaId + "/estornar", pedido);
+            assertEquals(1, api.jdbc.sql("SELECT COUNT(*) FROM estorno_pix WHERE transferencia_id = :id")
+                    .param("id", transferenciaId).query(Integer.class).single());
+            api.verificarSaldos(origem, "100.00", destino, "0.00");
+        }
+    }
+
+    @Test
+    void deveBloquearNaTerceiraSuspeitaComEstornoPersistido() throws Exception {
+        try (var api = new Api()) {
+            var origem = api.criarConta("suspeita-estorno-a", "0380");
+            var destino = api.criarConta("suspeita-estorno-b", "0381");
+            api.limite(origem, "100000.00");
+            api.creditar(origem, "75000.00");
+            String agendamento = java.time.Instant.now().plusSeconds(3600).toString();
+            String pedido = "{\"contaOrigemId\":\"%s\"}".formatted(origem.id());
+            for (int numero = 1; numero <= 3; numero++) {
+                String id = api.esperar(201, "POST", "/api/pix/transferencias",
+                        transferenciaAgendada(origem, destino.chave(), "25000.00", agendamento)).path("id").asString();
+                String rota = "/api/pix/transferencias/" + id;
+                assertEquals("SUSPEITA", api.esperar(200, "POST", rota + "/executar", pedido).path("status").asString());
+                if (numero == 1) {
+                    assertEquals("ESTORNADA", api.esperar(200, "POST", rota + "/estornar", pedido).path("status").asString());
+                    assertTrue(api.jdbc.sql("SELECT suspeita_original FROM transferencia_pix WHERE id = :id")
+                            .param("id", id).query(Boolean.class).single());
+                }
+                assertEquals(numero < 3 ? "ATIVA" : "BLOQUEADA",
+                        api.esperar(200, "GET", "/api/contas/" + origem.id(), null).path("status").asString());
+            }
+            api.verificarSaldos(origem, "25000.00", destino, "50000.00");
+        }
+    }
+
     private void verificarDisputa(String nome, String agenciaA, String agenciaB, String saldo, String limite,
                                   String saldoFinal, String mensagem) throws Exception {
         try (var api = new Api()) {
@@ -192,6 +325,13 @@ class PixMysqlTest {
                 """.formatted(origem.id(), chaveDestino, valor);
     }
 
+    private static String transferenciaAgendada(ContaTeste origem, String chaveDestino, String valor,
+                                                String dataAgendamento) {
+        return """
+                {"contaOrigemId":"%s","chaveDestino":"%s","valor":%s,"dataAgendamento":"%s"}
+                """.formatted(origem.id(), chaveDestino, valor, dataAgendamento);
+    }
+
     private static String cpf() {
         String base = String.format(Locale.ROOT, "%09d", DOCUMENTOS.incrementAndGet());
         return base + digito(base) + digito(base + digito(base));
@@ -206,7 +346,7 @@ class PixMysqlTest {
         return resto < 2 ? 0 : 11 - resto;
     }
 
-    private record ContaTeste(String id, String chave, String cpf) {}
+    private record ContaTeste(String id, String usuarioId, String chave, String cpf) {}
     private record Resposta(int status, JsonNode corpo) {}
 
     private static final class Api implements AutoCloseable {
@@ -237,7 +377,8 @@ class PixMysqlTest {
                     """.formatted(nome, documento, email)).path("id").asString();
             String id = esperar(201, "POST", "/api/contas",
                     "{\"usuarioId\":\"%s\",\"agencia\":\"%s\"}".formatted(usuario, agencia)).path("id").asString();
-            var conta = new ContaTeste(id, email, documento);
+            jdbc.sql("UPDATE conta_bancaria SET saldo = 0.00 WHERE id = :id").param("id", id).update();
+            var conta = new ContaTeste(id, usuario, email, documento);
             esperar(201, "POST", "/api/chaves-pix", chave(conta, "EMAIL", email));
             return conta;
         }
@@ -255,7 +396,11 @@ class PixMysqlTest {
         }
 
         private void status(ContaTeste conta, String estado) throws Exception {
-            esperar(200, "PATCH", "/api/contas/" + conta.id() + "/status", "{\"status\":\"%s\"}".formatted(estado));
+            if ("ATIVA".equals(estado)) {
+                esperar(200, "PATCH", "/api/contas/" + conta.id() + "/desbloquear", "{\"senha\":\"67-67\"}");
+            } else {
+                esperar(200, "PATCH", "/api/contas/" + conta.id() + "/status", "{\"status\":\"%s\"}".formatted(estado));
+            }
         }
 
         private void verificarSaldos(ContaTeste origem, String saldoOrigem, ContaTeste destino, String saldoDestino) {

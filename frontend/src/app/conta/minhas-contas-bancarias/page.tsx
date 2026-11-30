@@ -78,7 +78,7 @@ export default function MinhasContasBancarias() {
 
                   {/* Agência, Conta e Saldo + Botão de Deletar */}
                   <div className="flex flex-col gap-1">
-                    <div className="flex gap-6 text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+                    <div className="flex gap-6 text-[11px] font-bold tracking-wider text-slate-700 uppercase">
                       <span>
                         Agência{' '}
                         <strong className="text-slate-700 font-semibold">
@@ -86,7 +86,7 @@ export default function MinhasContasBancarias() {
                         </strong>
                       </span>
                       <span>
-                        Conta{' '}
+                        Número da conta{' '}
                         <strong className="text-slate-700 font-semibold">
                           {conta.numero}
                         </strong>
@@ -107,9 +107,9 @@ export default function MinhasContasBancarias() {
                       <button
                         type="button"
                         onClick={() => router.push(`/login/tela-remover-conta?contaId=${encodeURIComponent(conta.id)}&origem=lista`)}
-                        aria-label="Remover conta"
+                        aria-label="Excluir conta bancária"
                         className="p-2 text-slate-300 hover:text-red-500 transition-colors disabled:opacity-50"
-                        title="Remover conta"
+                        title="Excluir conta bancária"
                       >
                         <Trash2 className="w-4 h-4" aria-hidden="true" />
                       </button>
@@ -119,7 +119,7 @@ export default function MinhasContasBancarias() {
                   {/* Botões Internos do Card */}
                   <div className="flex flex-col gap-2.5 pt-1">
                     <BotaoGrande
-                      text="Acessar conta"
+                      text="Extrato completo"
                       bgClass="bg-[#EEF2FF] hover:bg-[#E0E7FF]"
                       textClass="text-[#4F46E5] font-semibold text-sm"
                       widthClass="w-full"

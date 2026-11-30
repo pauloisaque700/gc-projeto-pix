@@ -6,6 +6,7 @@ import com.byebank.pix.domain.conta.RepositorioContaBancaria;
 import com.byebank.pix.domain.pix.RepositorioChavePix;
 import com.byebank.pix.domain.pix.RepositorioTransferenciaPix;
 import com.byebank.pix.domain.pix.TransferenciaPix;
+import com.byebank.pix.domain.usuario.RepositorioUsuario;
 import java.util.UUID;
 import java.util.function.BiFunction;
 import org.springframework.context.annotation.Profile;
@@ -20,8 +21,8 @@ public class ServicoTransferenciaPixMysql extends ServicoTransferenciaPix {
     private final RepositorioTransferenciaPix transferencias;
 
     public ServicoTransferenciaPixMysql(RepositorioContaBancaria contas, RepositorioChavePix chaves,
-                                        RepositorioTransferenciaPix transferencias) {
-        super(contas, chaves, transferencias);
+                                        RepositorioTransferenciaPix transferencias, RepositorioUsuario usuarios) {
+        super(contas, chaves, transferencias, usuarios);
         this.contas = contas;
         this.transferencias = transferencias;
     }
@@ -36,6 +37,24 @@ public class ServicoTransferenciaPixMysql extends ServicoTransferenciaPix {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public TransferenciaPix receberExterno(ReceberPixExternoCommand comando) {
         return super.receberExterno(comando);
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public TransferenciaPix decidirPendente(UUID transferenciaId, UUID contaOrigemId, String decisao) {
+        return super.decidirPendente(transferenciaId, contaOrigemId, decisao);
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public TransferenciaPix executarAgendada(UUID transferenciaId, UUID contaOrigemId) {
+        return super.executarAgendada(transferenciaId, contaOrigemId);
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public TransferenciaPix estornar(UUID transferenciaId, UUID contaOrigemId) {
+        return super.estornar(transferenciaId, contaOrigemId);
     }
 
     @Override

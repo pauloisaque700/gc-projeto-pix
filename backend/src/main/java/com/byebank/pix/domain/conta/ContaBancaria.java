@@ -8,6 +8,8 @@ import java.util.function.Supplier;
 
 /** Conta de titularidade única nesta etapa do projeto. */
 public final class ContaBancaria {
+    private static final Dinheiro SALDO_INICIAL = Dinheiro.de(new BigDecimal("100000.00"));
+
     private final UUID id;
     private final UUID usuarioId;
     private final Instant criadaEm;
@@ -45,7 +47,7 @@ public final class ContaBancaria {
 
     public static ContaBancaria criar(UUID usuarioId, String agencia, String numero, TipoConta tipoConta) {
         Instant agora = Instant.now();
-        return new ContaBancaria(UUID.randomUUID(), usuarioId, agencia, numero, Dinheiro.zero(),
+        return new ContaBancaria(UUID.randomUUID(), usuarioId, agencia, numero, SALDO_INICIAL,
                 tipoConta, Dinheiro.de(new BigDecimal("1000.00")), null, StatusConta.ATIVA, agora, agora);
     }
 
@@ -106,6 +108,23 @@ public final class ContaBancaria {
         atualizadaEm = Instant.now();
     }
 
+    /** Estorno credita mesmo quando a conta está bloqueada, pois o valor precisa voltar ao remetente. */
+    public synchronized void creditarEstorno(Dinheiro valor) {
+        validarValorPositivo(valor);
+        saldo = saldo.somar(valor);
+        atualizadaEm = Instant.now();
+    }
+
+    /** Estorno debita mesmo quando a conta está bloqueada, desde que haja saldo. */
+    public synchronized void debitarEstorno(Dinheiro valor) {
+        validarValorPositivo(valor);
+        if (!saldo.ehMaiorOuIgualA(valor)) {
+            throw new IllegalStateException("Saldo insuficiente para realizar a operação.");
+        }
+        saldo = saldo.subtrair(valor);
+        atualizadaEm = Instant.now();
+    }
+
     public synchronized boolean temSaldoSuficiente(Dinheiro valor) {
         return saldo.ehMaiorOuIgualA(valor);
     }
@@ -124,7 +143,7 @@ public final class ContaBancaria {
 
     public synchronized void garantirContaAtiva() {
         if (status == StatusConta.BLOQUEADA) {
-            throw new IllegalStateException("Conta bloqueada: não é possível realizar a operação.");
+            throw new IllegalStateException("Conta bloqueada: não é possível enviar nem receber PIX.");
         }
     }
 

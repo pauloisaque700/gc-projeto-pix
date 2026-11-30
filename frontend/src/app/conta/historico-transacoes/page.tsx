@@ -6,7 +6,7 @@ import Link from "next/link";
 import Tela from "../../../components/Tela";
 import SmartphoneHeader from "../../../components/SmartphoneHeader";
 import CardTransferencias from "../../../components/CardTransferencias";
-import { formatarDataPix, linkDetalhesPix, rotuloConta } from "../../../lib/pix";
+import { dataReferenciaPix, formatarDiaPix, linkDetalhesPix, rotuloConta, tituloTransferenciaPix, transferenciaNeutra, valorTransferenciaPix } from "../../../lib/pix";
 import { useDadosDaSessao } from "../../../lib/use-dados-da-sessao";
 import { useExtratoPix } from "../../../lib/use-extrato-pix";
 
@@ -34,13 +34,13 @@ function ExtratoDaRota() {
   const conta = contaId === null ? dados?.contas[0] : dados?.contas.find((item) => item.id === contaId);
   const extrato = useExtratoPix(conta?.id);
   const itens = extrato?.itens.filter((item) => {
-    const dia = diaLocal(item.realizadaEm);
+    const dia = diaLocal(dataReferenciaPix(item));
     return (!dataInicial || dia >= dataInicial) && (!dataFinal || dia <= dataFinal);
   });
 
   return (
     <Tela>
-      <SmartphoneHeader title="Transações da Conta" backToUrl="/tela-principal" />
+      <SmartphoneHeader title="Extrato completo" backToUrl="/conta/minhas-contas-bancarias" />
       {!dados && !erroSessao && <p role="status">Carregando suas contas...</p>}
       {erroSessao && (
         <>
@@ -57,12 +57,12 @@ function ExtratoDaRota() {
         <>
           <p className="mb-3 text-sm text-slate-700">{rotuloConta(conta)}</p>
           <div className="mb-4 flex flex-wrap gap-3 text-sm">
-            <label className="flex flex-col gap-1">
+            <label className="flex flex-col gap-1 text-slate-900">
               Data inicial
               <input type="date" value={dataInicial} onChange={(event) => setDataInicial(event.target.value)}
                 className="rounded-lg border border-slate-200 p-2" />
             </label>
-            <label className="flex flex-col gap-1">
+            <label className="flex flex-col gap-1 text-slate-900">
               Data final
               <input type="date" value={dataFinal} onChange={(event) => setDataFinal(event.target.value)}
                 className="rounded-lg border border-slate-200 p-2" />
@@ -79,10 +79,13 @@ function ExtratoDaRota() {
               return (
                 <Link key={item.id} href={linkDetalhesPix(item.id, conta.id)}>
                   <CardTransferencias
-                    title={recebido ? "PIX recebido" : "PIX enviado"}
-                    description={item.origemExterna ?? item.chaveDestinoUtilizada}
-                    amount={recebido ? item.valor : -item.valor}
-                    date={formatarDataPix(item.realizadaEm)}
+                    title={tituloTransferenciaPix(item, recebido)}
+                    amount={valorTransferenciaPix(item, recebido)}
+                    type={recebido ? "income" : "outcome"}
+                    neutral={transferenciaNeutra(item)}
+                    transferencia={item}
+                    direction={recebido ? "Recebido" : "Enviado"}
+                    date={formatarDiaPix(dataReferenciaPix(item))}
                   />
                 </Link>
               );

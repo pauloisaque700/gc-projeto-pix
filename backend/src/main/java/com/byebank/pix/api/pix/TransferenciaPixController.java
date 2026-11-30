@@ -8,6 +8,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -30,7 +31,7 @@ public class TransferenciaPixController {
     @PostMapping("/pix/transferencias")
     public ResponseEntity<TransferenciaPixResponse> transferir(@Valid @RequestBody TransferirPixRequest request) {
         TransferenciaPix transferencia = servicoTransferencia.transferir(new TransferirPixCommand(
-                request.contaOrigemId(), request.chaveDestino(), request.valor()
+                request.contaOrigemId(), request.chaveDestino(), request.valor(), request.dataAgendamento()
         ));
         TransferenciaPixResponse resposta = TransferenciaPixResponse.de(transferencia);
         URI localizacao = localizacaoDaTransferencia(resposta.id());
@@ -50,6 +51,25 @@ public class TransferenciaPixController {
     @GetMapping("/pix/transferencias/{id}")
     public TransferenciaPixResponse buscarPorId(@PathVariable UUID id) {
         return TransferenciaPixResponse.de(servicoTransferencia.buscarPorId(id));
+    }
+
+    @PatchMapping("/pix/transferencias/{id}/decisao")
+    public TransferenciaPixResponse decidirPendente(@PathVariable UUID id,
+            @Valid @RequestBody DecidirTransferenciaPixRequest request) {
+        return TransferenciaPixResponse.de(servicoTransferencia.decidirPendente(
+                id, request.contaOrigemId(), request.decisao()));
+    }
+
+    @PostMapping("/pix/transferencias/{id}/executar")
+    public TransferenciaPixResponse executarAgendada(@PathVariable UUID id,
+            @Valid @RequestBody ExecutarAgendadaRequest request) {
+        return TransferenciaPixResponse.de(servicoTransferencia.executarAgendada(id, request.contaOrigemId()));
+    }
+
+    @PostMapping("/pix/transferencias/{id}/estornar")
+    public TransferenciaPixResponse estornar(@PathVariable UUID id,
+            @Valid @RequestBody EstornarTransferenciaPixRequest request) {
+        return TransferenciaPixResponse.de(servicoTransferencia.estornar(id, request.contaOrigemId()));
     }
 
     @GetMapping("/contas/{contaId}/extrato-pix")
