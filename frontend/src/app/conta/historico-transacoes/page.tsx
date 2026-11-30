@@ -6,7 +6,7 @@ import Link from "next/link";
 import Tela from "../../../components/Tela";
 import SmartphoneHeader from "../../../components/SmartphoneHeader";
 import CardTransferencias from "../../../components/CardTransferencias";
-import { dataReferenciaPix, formatarDataPix, linkDetalhesPix, rotuloConta } from "../../../lib/pix";
+import { dataReferenciaPix, formatarDataPix, linkDetalhesPix, rotuloConta, statusTransferenciaPix, tituloTransferenciaPix, transferenciaNeutra, valorTransferenciaPix } from "../../../lib/pix";
 import { useDadosDaSessao } from "../../../lib/use-dados-da-sessao";
 import { useExtratoPix } from "../../../lib/use-extrato-pix";
 
@@ -79,11 +79,11 @@ function ExtratoDaRota() {
               return (
                 <Link key={item.id} href={linkDetalhesPix(item.id, conta.id)}>
                   <CardTransferencias
-                    title={item.status === "PENDENTE" ? "PIX pendente" : item.status === "CANCELADA" ? "PIX cancelado" : item.status === "SUSPEITA" ? (recebido ? "PIX recebido · suspeito" : "PIX enviado · suspeito") : recebido ? "PIX recebido" : "PIX enviado"}
+                    title={tituloTransferenciaPix(item, recebido)}
                     description={item.origemExterna ?? item.chaveDestinoUtilizada}
-                    amount={item.status === "CANCELADA" || item.status === "PENDENTE" ? item.valor : recebido ? item.valor : -item.valor}
-                    neutral={item.status === "CANCELADA" || item.status === "PENDENTE"}
-                    status={item.status === "PENDENTE" ? "Aguardando sua decisão" : item.status === "CANCELADA" ? "Cancelada" : undefined}
+                    amount={valorTransferenciaPix(item, recebido)}
+                    neutral={transferenciaNeutra(item)}
+                    status={statusTransferenciaPix(item, recebido)}
                     date={formatarDataPix(dataReferenciaPix(item))}
                   />
                 </Link>

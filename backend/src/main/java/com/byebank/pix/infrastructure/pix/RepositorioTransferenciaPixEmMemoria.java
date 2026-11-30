@@ -3,6 +3,7 @@ package com.byebank.pix.infrastructure.pix;
 import com.byebank.pix.domain.pix.RepositorioTransferenciaPix;
 import com.byebank.pix.domain.pix.TransferenciaPix;
 
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -33,12 +34,18 @@ public class RepositorioTransferenciaPixEmMemoria implements RepositorioTransfer
         return transferenciasPorId.values().stream()
                 .filter(transferencia -> contaId.equals(transferencia.getContaOrigemId())
                         || contaId.equals(transferencia.getContaDestinoId()))
-                .sorted(Comparator.comparing(TransferenciaPix::getRealizadaEm).reversed())
+                .sorted(Comparator.comparing(RepositorioTransferenciaPixEmMemoria::dataReferencia).reversed())
                 .toList();
     }
 
     @Override
     public void remover(TransferenciaPix transferencia) {
         transferenciasPorId.remove(transferencia.getId());
+    }
+
+    private static Instant dataReferencia(TransferenciaPix transferencia) {
+        if (transferencia.getRealizadaEm() != null) return transferencia.getRealizadaEm();
+        if (transferencia.getCanceladaEm() != null) return transferencia.getCanceladaEm();
+        return transferencia.getCriadaEm();
     }
 }

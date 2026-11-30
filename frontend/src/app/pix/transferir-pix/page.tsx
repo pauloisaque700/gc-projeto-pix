@@ -12,6 +12,13 @@ import { formatarMoeda, obterRascunhoPix, rotuloConta, salvarRascunhoPix, valorD
 import { obterSessaoLocal, type SessaoLocal } from "../../../lib/session";
 import { useDadosDaSessao, type DadosDaSessao } from "../../../lib/use-dados-da-sessao";
 
+function converterAgendamento(dataTexto: string, horaTexto: string): string | null {
+  if (!dataTexto || !horaTexto) return null;
+  const instante = new Date(`${dataTexto}T${horaTexto}`);
+  if (Number.isNaN(instante.getTime()) || instante.getTime() <= Date.now()) return null;
+  return instante.toISOString();
+}
+
 export default function TransferirPix() {
   const { sessao, dados, erro: erroSessao, recarregar } = useDadosDaSessao();
 
@@ -39,6 +46,16 @@ function FormularioPix({ dados, sessao }: { dados: DadosDaSessao; sessao: Sessao
   const [contaId, setContaId] = useState(rascunho?.contaOrigemId ?? "");
   const [chaveDestino, setChaveDestino] = useState(rascunho?.chaveDestino ?? "");
   const [valorTexto, setValorTexto] = useState(rascunho ? String(rascunho.valor).replace(".", ",") : "");
+  const [dataTexto, setDataTexto] = useState(() => {
+    if (!rascunho?.dataAgendamento) return "";
+    const data = new Date(rascunho.dataAgendamento);
+    return `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, "0")}-${String(data.getDate()).padStart(2, "0")}`;
+  });
+  const [horaTexto, setHoraTexto] = useState(() => {
+    if (!rascunho?.dataAgendamento) return "";
+    const data = new Date(rascunho.dataAgendamento);
+    return `${String(data.getHours()).padStart(2, "0")}:${String(data.getMinutes()).padStart(2, "0")}`;
+  });
   const [erro, setErro] = useState<string | null>(null);
 
   const contasAtivas = dados.contas.filter((conta) => conta.status === "ATIVA" && conta.usuarioId === usuarioId);
@@ -56,8 +73,22 @@ function FormularioPix({ dados, sessao }: { dados: DadosDaSessao; sessao: Sessao
       return;
     }
 
+    let dataAgendamento: string | null = null;
+    if (dataTexto || horaTexto) {
+      if (!dataTexto || !horaTexto) {
+        setErro("Informe data e hora para agendar o PIX.");
+        return;
+      }
+      const instante = converterAgendamento(dataTexto, horaTexto);
+      if (!instante) {
+        setErro("A data de agendamento deve ser futura.");
+        return;
+      }
+      dataAgendamento = instante;
+    }
+
     try {
-      salvarRascunhoPix({ usuarioId, contaOrigemId: contaOrigem.id, chaveDestino: chave, valor });
+      salvarRascunhoPix({ usuarioId, contaOrigemId: contaOrigem.id, chaveDestino: chave, valor, dataAgendamento });
       router.push("/pix/confirmar-pix");
     } catch {
       setErro("Não foi possível guardar os dados para confirmar o PIX neste navegador.");
@@ -106,7 +137,19 @@ function FormularioPix({ dados, sessao }: { dados: DadosDaSessao; sessao: Sessao
         value={valorTexto}
         onChange={(event) => setValorTexto(event.target.value)}
       />
-      <p className="text-xs text-slate-600">A API oferece PIX imediato. Agendamento está indisponível.</p>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="flex flex-col gap-1">
+          <label htmlFor="data-agendamento" className="text-sm font-semibold text-slate-700">Data (opcional)</label>
+          <input id="data-agendamento" type="date" value={dataTexto} onChange={(event) => setDataTexto(event.target.value)}
+            className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800" />
+        </div>
+        <div className="flex flex-col gap-1">
+          <label htmlFor="hora-agendamento" className="text-sm font-semibold text-slate-700">Hora (opcional)</label>
+          <input id="hora-agendamento" type="time" value={horaTexto} onChange={(event) => setHoraTexto(event.target.value)}
+            className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800" />
+        </div>
+      </div>
+      <p className="text-xs text-slate-600">Deixe data e hora em branco para um PIX imediato.</p>
       {erro && <p role="alert" className="text-sm text-red-600">{erro}</p>}
       <div className="grid grid-cols-2 gap-3">
         <Link href="/tela-principal" className="rounded-xl border border-slate-200 py-4 text-center text-sm font-semibold text-slate-600">

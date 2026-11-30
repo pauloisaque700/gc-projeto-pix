@@ -5,15 +5,18 @@ import com.byebank.pix.application.comum.RegraDeNegocioException;
 import com.byebank.pix.domain.conta.ContaBancaria;
 import com.byebank.pix.domain.conta.Dinheiro;
 import com.byebank.pix.domain.conta.RepositorioContaBancaria;
+import com.byebank.pix.domain.conta.StatusConta;
 import com.byebank.pix.domain.pix.ChavePix;
 import com.byebank.pix.domain.pix.FabricaChavePix;
 import com.byebank.pix.domain.pix.RepositorioChavePix;
 import com.byebank.pix.domain.pix.RepositorioTransferenciaPix;
+import com.byebank.pix.domain.pix.StatusTransferenciaPix;
 import com.byebank.pix.domain.pix.TransferenciaPix;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
@@ -44,6 +47,20 @@ public class ServicoTransferenciaPix {
             throw new RegraDeNegocioException("Não é possível transferir para a própria conta.");
         }
         Dinheiro valor = converterValor(comando.valor());
+        if (comando.dataAgendamento() != null) {
+            if (!comando.dataAgendamento().isAfter(Instant.now())) {
+                throw new RegraDeNegocioException("A data de agendamento deve ser futura.");
+            }
+            return movimentar(comando.contaOrigemId(), chaveDestino.getContaId(), (origem, destino) -> {
+                buscarContaOuFalhar(origem.getId());
+                buscarContaOuFalhar(destino.getId());
+                confirmarChaveDestino(chaveDestino);
+                origem.garantirContaAtiva();
+                destino.garantirContaAtiva();
+                return registrar(TransferenciaPix.registrarAgendada(
+                        origem.getId(), destino.getId(), chaveDestino.getValor(), valor, comando.dataAgendamento()));
+            });
+        }
         return movimentar(comando.contaOrigemId(), chaveDestino.getContaId(), (origem, destino) -> {
             buscarContaOuFalhar(origem.getId());
             buscarContaOuFalhar(destino.getId());
@@ -83,6 +100,9 @@ public class ServicoTransferenciaPix {
             if (!"CONTINUAR".equals(decisao)) {
                 throw new RegraDeNegocioException("A decisão deve ser CANCELAR ou CONTINUAR.");
             }
+            if (transferencia.getDataAgendamento() != null) {
+                throw new RegraDeNegocioException("Use Executar agora para movimentar um PIX agendado.");
+            }
             return movimentar(transferencia.getContaOrigemId(), transferencia.getContaDestinoId(), (origem, destino) -> {
                 transferencia.exigirPendenteParaDecisao();
                 origem.garantirContaAtiva();
@@ -96,6 +116,45 @@ public class ServicoTransferenciaPix {
                 transferencia.autorizarComoSuspeita();
                 TransferenciaPix salva = repositorioTransferencia.salvar(transferencia);
                 if (repositorioTransferencia.contarSuspeitasEnviadas(origem.getId()) >= 3) {
+                    origem.bloquear();
+                    repositorioConta.salvar(origem);
+                }
+                return salva;
+            });
+        }
+    }
+
+    public TransferenciaPix executarAgendada(UUID transferenciaId, UUID contaOrigemId) {
+        TransferenciaPix transferencia = repositorioTransferencia.buscarPorIdParaAtualizar(transferenciaId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Transferência PIX não encontrada."));
+        synchronized (transferencia) {
+            if (!contaOrigemId.equals(transferencia.getContaOrigemId())) {
+                throw new RegraDeNegocioException("Somente a conta que enviou o PIX pode executar o agendamento.");
+            }
+            if (transferencia.getStatus() != StatusTransferenciaPix.PENDENTE
+                    || transferencia.getDataAgendamento() == null) {
+                throw new RegraDeNegocioException("Não há agendamento pendente para esta transferência.");
+            }
+            return movimentar(transferencia.getContaOrigemId(), transferencia.getContaDestinoId(), (origem, destino) -> {
+                transferencia.exigirPendenteParaDecisao();
+                if (origem.getStatus() != StatusConta.ATIVA || destino.getStatus() != StatusConta.ATIVA) {
+                    transferencia.cancelar();
+                    return repositorioTransferencia.salvar(transferencia);
+                }
+                validarLimiteESaldo(origem, transferencia.getValor());
+                confirmarChaveDaTransferencia(transferencia);
+                origem.debitar(transferencia.getValor());
+                repositorioConta.salvarSaldo(origem);
+                destino.creditar(transferencia.getValor());
+                repositorioConta.salvarSaldo(destino);
+                if (transferencia.getValor().valor().compareTo(LIMITE_PARA_ANALISE.valor()) > 0) {
+                    transferencia.autorizarComoSuspeita();
+                } else {
+                    transferencia.concluirAgendada();
+                }
+                TransferenciaPix salva = repositorioTransferencia.salvar(transferencia);
+                if (salva.getStatus() == StatusTransferenciaPix.SUSPEITA
+                        && repositorioTransferencia.contarSuspeitasEnviadas(origem.getId()) >= 3) {
                     origem.bloquear();
                     repositorioConta.salvar(origem);
                 }

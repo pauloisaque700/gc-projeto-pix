@@ -163,6 +163,27 @@ class PixMysqlTest {
         }
     }
 
+    @Test
+    void deveCancelarAgendamentoSemMovimentarSaldosNoMysql() throws Exception {
+        try (var api = new Api()) {
+            var origem = api.criarConta("agenda-cancelada-a", "0372");
+            var destino = api.criarConta("agenda-cancelada-b", "0373");
+            api.creditar(origem, "100.00");
+            String agendamento = java.time.Instant.now().plusSeconds(3600).toString();
+            var agendada = api.esperar(201, "POST", "/api/pix/transferencias",
+                    transferenciaAgendada(origem, destino.chave(), "30.00", agendamento));
+            assertEquals("PENDENTE", agendada.path("status").asString());
+            api.verificarSaldos(origem, "100.00", destino, "0.00");
+
+            String rota = "/api/pix/transferencias/" + agendada.path("id").asString();
+            String decisao = "{\"contaOrigemId\":\"%s\",\"decisao\":\"%s\"}";
+            api.esperar(422, "PATCH", rota + "/decisao", decisao.formatted(origem.id(), "CONTINUAR"));
+            api.esperar(200, "PATCH", rota + "/decisao", decisao.formatted(origem.id(), "CANCELAR"));
+            assertEquals("CANCELADA", api.esperar(200, "GET", rota, null).path("status").asString());
+            api.verificarSaldos(origem, "100.00", destino, "0.00");
+        }
+    }
+
     private void verificarDisputa(String nome, String agenciaA, String agenciaB, String saldo, String limite,
                                   String saldoFinal, String mensagem) throws Exception {
         try (var api = new Api()) {
@@ -190,6 +211,13 @@ class PixMysqlTest {
         return """
                 {"contaOrigemId":"%s","chaveDestino":"%s","valor":%s}
                 """.formatted(origem.id(), chaveDestino, valor);
+    }
+
+    private static String transferenciaAgendada(ContaTeste origem, String chaveDestino, String valor,
+                                                String dataAgendamento) {
+        return """
+                {"contaOrigemId":"%s","chaveDestino":"%s","valor":%s,"dataAgendamento":"%s"}
+                """.formatted(origem.id(), chaveDestino, valor, dataAgendamento);
     }
 
     private static String cpf() {

@@ -31,7 +31,7 @@ public class TransferenciaPixController {
     @PostMapping("/pix/transferencias")
     public ResponseEntity<TransferenciaPixResponse> transferir(@Valid @RequestBody TransferirPixRequest request) {
         TransferenciaPix transferencia = servicoTransferencia.transferir(new TransferirPixCommand(
-                request.contaOrigemId(), request.chaveDestino(), request.valor()
+                request.contaOrigemId(), request.chaveDestino(), request.valor(), request.dataAgendamento()
         ));
         TransferenciaPixResponse resposta = TransferenciaPixResponse.de(transferencia);
         URI localizacao = localizacaoDaTransferencia(resposta.id());
@@ -58,6 +58,12 @@ public class TransferenciaPixController {
             @Valid @RequestBody DecidirTransferenciaPixRequest request) {
         return TransferenciaPixResponse.de(servicoTransferencia.decidirPendente(
                 id, request.contaOrigemId(), request.decisao()));
+    }
+
+    @PostMapping("/pix/transferencias/{id}/executar")
+    public TransferenciaPixResponse executarAgendada(@PathVariable UUID id,
+            @Valid @RequestBody ExecutarAgendadaRequest request) {
+        return TransferenciaPixResponse.de(servicoTransferencia.executarAgendada(id, request.contaOrigemId()));
     }
 
     @GetMapping("/contas/{contaId}/extrato-pix")

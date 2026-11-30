@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.UUID;
 
 public record TransferirPixRequest(
@@ -16,6 +17,8 @@ public record TransferirPixRequest(
 
         @NotNull(message = "O valor da transferência é obrigatório.")
         @DecimalMin(value = "0.01", message = "O valor da transferência deve ser maior que zero.")
-        BigDecimal valor
+        BigDecimal valor,
+
+        Instant dataAgendamento
 ) {
 }
