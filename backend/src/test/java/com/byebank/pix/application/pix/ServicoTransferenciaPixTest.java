@@ -4,6 +4,7 @@ import com.byebank.pix.application.comum.RecursoNaoEncontradoException;
 import com.byebank.pix.application.comum.RegraDeNegocioException;
 import com.byebank.pix.domain.conta.ContaBancaria;
 import com.byebank.pix.domain.conta.Dinheiro;
+import com.byebank.pix.domain.conta.StatusConta;
 import com.byebank.pix.domain.pix.StatusTransferenciaPix;
 import com.byebank.pix.domain.pix.TipoChavePix;
 import com.byebank.pix.domain.pix.TransferenciaPix;
@@ -358,6 +359,271 @@ class ServicoTransferenciaPixTest {
                 inicio.plusSeconds(15), null, null, StatusTransferenciaPix.PENDENTE));
 
         assertEquals(List.of(cancelada, concluida, pendente), servicoTransferencia.listarExtrato(origem));
+    }
+
+    @Test
+    void deveAgendarPixSemMovimentarSaldos() {
+        fundearOrigem("100.00");
+        Instant agendamento = Instant.now().plusSeconds(3600);
+
+        TransferenciaPix transferencia = servicoTransferencia.transferir(new TransferirPixCommand(
+                contaOrigem.getId(), CHAVE_DESTINO, new BigDecimal("30.00"), agendamento));
+
+        assertEquals(StatusTransferenciaPix.PENDENTE, transferencia.getStatus());
+        assertEquals(agendamento, transferencia.getDataAgendamento());
+        assertNull(transferencia.getRealizadaEm());
+        assertEquals("100.00", saldoDe(contaOrigem));
+        assertEquals("0.00", saldoDe(contaDestino));
+        assertEquals(1, servicoTransferencia.listarExtrato(contaDestino.getId()).size());
+    }
+
+    @Test
+    void deveRejeitarAgendamentoNoPassado() {
+        fundearOrigem("100.00");
+        var antes = estadoDasContas();
+
+        assertThrows(RegraDeNegocioException.class, () -> servicoTransferencia.transferir(new TransferirPixCommand(
+                contaOrigem.getId(), CHAVE_DESTINO, new BigDecimal("10.00"), Instant.now().minusSeconds(60))));
+
+        assertEquals(antes, estadoDasContas());
+    }
+
+    @Test
+    void deveExecutarAgendamentoConcluindoTransferencia() {
+        fundearOrigem("100.00");
+        TransferenciaPix agendada = agendar(CHAVE_DESTINO, "30.00");
+
+        TransferenciaPix executada = servicoTransferencia.executarAgendada(agendada.getId(), contaOrigem.getId());
+
+        assertEquals(StatusTransferenciaPix.CONCLUIDA, executada.getStatus());
+        assertNotNull(executada.getRealizadaEm());
+        assertEquals("70.00", saldoDe(contaOrigem));
+        assertEquals("30.00", saldoDe(contaDestino));
+    }
+
+    @Test
+    void deveRejeitarContinuarNaDecisaoMasAceitarCancelarAgendamento() {
+        fundearOrigem("100.00");
+        TransferenciaPix agendada = agendar(CHAVE_DESTINO, "30.00");
+        var antes = estadoDasContas();
+
+        assertThrows(RegraDeNegocioException.class, () -> servicoTransferencia.decidirPendente(
+                agendada.getId(), contaOrigem.getId(), "CONTINUAR"));
+        assertEquals(StatusTransferenciaPix.PENDENTE, agendada.getStatus());
+
+        servicoTransferencia.decidirPendente(agendada.getId(), contaOrigem.getId(), "CANCELAR");
+        assertEquals(StatusTransferenciaPix.CANCELADA, agendada.getStatus());
+        assertEquals(antes, estadoDasContas());
+    }
+
+    @Test
+    void deveRevalidarSaldoLimiteEChaveAoExecutarAgendamento() {
+        TransferenciaPix agendada = agendar(CHAVE_DESTINO, "30.00");
+        UUID id = agendada.getId();
+        UUID origem = contaOrigem.getId();
+
+        var semSaldo = assertThrows(RegraDeNegocioException.class, () -> servicoTransferencia.executarAgendada(id, origem));
+        assertTrue(semSaldo.getMessage().contains("Saldo insuficiente"));
+        fundearOrigem("100.00");
+        contaOrigem.definirLimiteDiario(Dinheiro.de(new BigDecimal("20.00")));
+        var antes = estadoDasContas();
+        var semLimite = assertThrows(RegraDeNegocioException.class, () -> servicoTransferencia.executarAgendada(id, origem));
+        assertTrue(semLimite.getMessage().contains("Limite diário"));
+        assertEquals(antes, estadoDasContas());
+
+        contaOrigem.definirLimiteDiario(Dinheiro.de(new BigDecimal("1000.00")));
+        repositorioChave.remover(repositorioChave.buscarPorValor(CHAVE_DESTINO).orElseThrow());
+        assertThrows(RecursoNaoEncontradoException.class, () -> servicoTransferencia.executarAgendada(id, origem));
+        assertEquals(StatusTransferenciaPix.PENDENTE, agendada.getStatus());
+        assertEquals("100.00", saldoDe(contaOrigem));
+        assertEquals("0.00", saldoDe(contaDestino));
+    }
+
+    @Test
+    void deveExecutarAgendamentoAcimaDoLimiteDeAnaliseComoSuspeita() {
+        contaOrigem.definirLimiteDiario(Dinheiro.de(new BigDecimal("100000.00")));
+        fundearOrigem("25000.00");
+        TransferenciaPix agendada = agendar(CHAVE_DESTINO, "25000.00");
+
+        TransferenciaPix executada = servicoTransferencia.executarAgendada(agendada.getId(), contaOrigem.getId());
+
+        assertEquals(StatusTransferenciaPix.SUSPEITA, executada.getStatus());
+        assertNotNull(executada.getRealizadaEm());
+        assertEquals("0.00", saldoDe(contaOrigem));
+        assertEquals("25000.00", saldoDe(contaDestino));
+    }
+
+    @Test
+    void deveCancelarAgendamentoQuandoContaOrigemBloqueadaNaExecucao() {
+        fundearOrigem("100.00");
+        TransferenciaPix agendada = agendar(CHAVE_DESTINO, "30.00");
+        contaOrigem.bloquear();
+
+        TransferenciaPix executada = servicoTransferencia.executarAgendada(agendada.getId(), contaOrigem.getId());
+
+        assertEquals(StatusTransferenciaPix.CANCELADA, executada.getStatus());
+        assertNotNull(executada.getCanceladaEm());
+        assertEquals("100.00", saldoDe(contaOrigem));
+        assertEquals("0.00", saldoDe(contaDestino));
+    }
+
+    @Test
+    void deveCancelarAgendamentoQuandoContaDestinoBloqueadaNaExecucao() {
+        fundearOrigem("100.00");
+        TransferenciaPix agendada = agendar(CHAVE_DESTINO, "30.00");
+        contaDestino.bloquear();
+
+        TransferenciaPix executada = servicoTransferencia.executarAgendada(agendada.getId(), contaOrigem.getId());
+
+        assertEquals(StatusTransferenciaPix.CANCELADA, executada.getStatus());
+        assertEquals("100.00", saldoDe(contaOrigem));
+        assertEquals("0.00", saldoDe(contaDestino));
+    }
+
+    @Test
+    void deveRejeitarExecucaoDeAgendamentoPorQuemNaoEnviou() {
+        fundearOrigem("100.00");
+        TransferenciaPix agendada = agendar(CHAVE_DESTINO, "30.00");
+
+        assertThrows(RegraDeNegocioException.class,
+                () -> servicoTransferencia.executarAgendada(agendada.getId(), contaDestino.getId()));
+
+        assertEquals(StatusTransferenciaPix.PENDENTE, agendada.getStatus());
+        assertEquals("100.00", saldoDe(contaOrigem));
+    }
+
+    @Test
+    void deveRejeitarExecucaoDeTransferenciaImediata() {
+        fundearOrigem("100.00");
+        TransferenciaPix imediata = transferir(CHAVE_DESTINO, "30.00");
+
+        assertThrows(RegraDeNegocioException.class,
+                () -> servicoTransferencia.executarAgendada(imediata.getId(), contaOrigem.getId()));
+
+        assertEquals(StatusTransferenciaPix.CONCLUIDA, imediata.getStatus());
+    }
+
+    @Test
+    void deveBloquearOrigemNaTerceiraSuspeitaMesmoComAPrimeiraEstornada() {
+        contaOrigem.definirLimiteDiario(Dinheiro.de(new BigDecimal("200000.00")));
+        fundearOrigem("75000.00");
+        List<TransferenciaPix> agendadas = List.of(
+                agendar(CHAVE_DESTINO, "25000.00"),
+                agendar(CHAVE_DESTINO, "25000.00"),
+                agendar(CHAVE_DESTINO, "25000.00"));
+
+        UUID origem = contaOrigem.getId();
+        UUID primeira = agendadas.getFirst().getId();
+        servicoTransferencia.executarAgendada(primeira, origem);
+        assertEquals(StatusTransferenciaPix.ESTORNADA, servicoTransferencia.estornar(primeira, origem).getStatus());
+        assertEquals(1, repositorioTransferencia.contarSuspeitasEnviadas(origem));
+        servicoTransferencia.executarAgendada(agendadas.get(1).getId(), origem);
+        assertEquals(StatusConta.ATIVA, contaOrigem.getStatus());
+        servicoTransferencia.executarAgendada(agendadas.get(2).getId(), origem);
+
+        assertEquals(3, repositorioTransferencia.contarSuspeitasEnviadas(origem));
+        assertEquals(StatusConta.BLOQUEADA, contaOrigem.getStatus());
+        assertEquals("25000.00", saldoDe(contaOrigem));
+        assertEquals("50000.00", saldoDe(contaDestino));
+    }
+
+    @Test
+    void deveEstornarTransferenciaConcluidaDevolvendoSaldos() {
+        fundearOrigem("100.00");
+        TransferenciaPix enviada = transferir(CHAVE_DESTINO, "30.00");
+
+        TransferenciaPix estornada = servicoTransferencia.estornar(enviada.getId(), contaOrigem.getId());
+
+        assertEquals(StatusTransferenciaPix.ESTORNADA, estornada.getStatus());
+        assertEquals("100.00", saldoDe(contaOrigem));
+        assertEquals("0.00", saldoDe(contaDestino));
+        assertTrue(repositorioTransferencia.possuiEstorno(enviada.getId()));
+    }
+
+    @Test
+    void deveEstornarTransferenciaSuspeita() {
+        contaOrigem.definirLimiteDiario(Dinheiro.de(new BigDecimal("100000.00")));
+        fundearOrigem("25000.00");
+        TransferenciaPix pendente = transferir(CHAVE_DESTINO, "25000.00");
+        TransferenciaPix suspeita = servicoTransferencia.decidirPendente(
+                pendente.getId(), contaOrigem.getId(), "CONTINUAR");
+        assertEquals(StatusTransferenciaPix.SUSPEITA, suspeita.getStatus());
+
+        TransferenciaPix estornada = servicoTransferencia.estornar(suspeita.getId(), contaOrigem.getId());
+
+        assertEquals(StatusTransferenciaPix.ESTORNADA, estornada.getStatus());
+        assertEquals("25000.00", saldoDe(contaOrigem));
+        assertEquals("0.00", saldoDe(contaDestino));
+    }
+
+    @Test
+    void deveRejeitarEstornoDeTransferenciaPendente() {
+        fundearOrigem("100.00");
+        TransferenciaPix agendada = agendar(CHAVE_DESTINO, "30.00");
+        var antes = estadoDasContas();
+
+        assertThrows(RegraDeNegocioException.class,
+                () -> servicoTransferencia.estornar(agendada.getId(), contaOrigem.getId()));
+
+        assertEquals(antes, estadoDasContas());
+    }
+
+    @Test
+    void deveRejeitarEstornoPorQuemNaoEnviou() {
+        fundearOrigem("100.00");
+        TransferenciaPix enviada = transferir(CHAVE_DESTINO, "30.00");
+        var antes = estadoDasContas();
+
+        assertThrows(RegraDeNegocioException.class,
+                () -> servicoTransferencia.estornar(enviada.getId(), contaDestino.getId()));
+
+        assertEquals(antes, estadoDasContas());
+    }
+
+    @Test
+    void deveRejeitarEstornoComSaldoInsuficienteNoDestino() {
+        fundearOrigem("100.00");
+        TransferenciaPix enviada = transferir(CHAVE_DESTINO, "30.00");
+        contaDestino.debitar(Dinheiro.de(new BigDecimal("30.00")));
+        repositorioConta.salvarSaldo(contaDestino);
+        var antes = estadoDasContas();
+
+        assertThrows(RegraDeNegocioException.class,
+                () -> servicoTransferencia.estornar(enviada.getId(), contaOrigem.getId()));
+
+        assertEquals(StatusTransferenciaPix.CONCLUIDA, enviada.getStatus());
+        assertEquals(antes, estadoDasContas());
+    }
+
+    @Test
+    void devePermitirEstornoComDestinoBloqueado() {
+        fundearOrigem("100.00");
+        TransferenciaPix enviada = transferir(CHAVE_DESTINO, "30.00");
+        contaDestino.bloquear();
+
+        TransferenciaPix estornada = servicoTransferencia.estornar(enviada.getId(), contaOrigem.getId());
+
+        assertEquals(StatusTransferenciaPix.ESTORNADA, estornada.getStatus());
+        assertEquals("100.00", saldoDe(contaOrigem));
+        assertEquals("0.00", saldoDe(contaDestino));
+    }
+
+    @Test
+    void deveRejeitarEstornoDuplicado() {
+        fundearOrigem("100.00");
+        TransferenciaPix enviada = transferir(CHAVE_DESTINO, "30.00");
+        servicoTransferencia.estornar(enviada.getId(), contaOrigem.getId());
+
+        assertThrows(RegraDeNegocioException.class,
+                () -> servicoTransferencia.estornar(enviada.getId(), contaOrigem.getId()));
+
+        assertEquals("100.00", saldoDe(contaOrigem));
+        assertEquals("0.00", saldoDe(contaDestino));
+    }
+
+    private TransferenciaPix agendar(String chaveDestino, String valor) {
+        return servicoTransferencia.transferir(new TransferirPixCommand(
+                contaOrigem.getId(), chaveDestino, new BigDecimal(valor), Instant.now().plusSeconds(3600)));
     }
 
     private void injetarFalhaDepoisDeRegistrar(Throwable falha) {

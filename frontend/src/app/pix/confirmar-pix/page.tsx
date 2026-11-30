@@ -8,7 +8,7 @@ import SmartphoneHeader from "../../../components/SmartphoneHeader";
 import Card from "../../../components/Card";
 import BotaoGrande from "../../../components/BotaoGrande";
 import { ApiError, buscarConta, resolverChavePix, transferirPix, type ChavePixResolvida, type Conta } from "../../../lib/api";
-import { formatarMoeda, limparRascunhoPix, obterRascunhoPix, rotuloConta, salvarRascunhoPix, type RascunhoPix } from "../../../lib/pix";
+import { formatarDataPix, formatarMoeda, limparRascunhoPix, obterRascunhoPix, rotuloConta, salvarRascunhoPix, type RascunhoPix } from "../../../lib/pix";
 import { obterSessaoLocal, type SessaoLocal } from "../../../lib/session";
 import { useDadosDaSessao } from "../../../lib/use-dados-da-sessao";
 
@@ -138,6 +138,7 @@ function ConfirmacaoPix({ sessao, usuarioId, erroSessao, recarregar }: {
         contaOrigemId: atual.origem.id,
         chaveDestino: atual.destino.valor,
         valor: rascunho.valor,
+        dataAgendamento: rascunho.dataAgendamento ?? null,
       });
       if (!confirmacaoContinuaNaSessao()) return;
       concluido = true;
@@ -186,6 +187,9 @@ function ConfirmacaoPix({ sessao, usuarioId, erroSessao, recarregar }: {
               <div className="flex justify-between gap-4"><dt>Para</dt><dd className="text-right font-semibold">{confirmacao.destino.nomeTitular}</dd></div>
               <div className="flex justify-between gap-4"><dt>Chave PIX</dt><dd className="break-all text-right">{confirmacao.destino.valor}</dd></div>
               <div className="flex justify-between gap-4"><dt>Origem</dt><dd className="text-right">{rotuloConta(confirmacao.origem)}</dd></div>
+              {confirmacao.rascunho.dataAgendamento && (
+                <div className="flex justify-between gap-4"><dt>Agendado para</dt><dd className="text-right">{formatarDataPix(confirmacao.rascunho.dataAgendamento)}</dd></div>
+              )}
             </dl>
           </Card>
         )}

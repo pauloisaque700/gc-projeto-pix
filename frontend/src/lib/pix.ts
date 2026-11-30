@@ -28,6 +28,37 @@ export function dataReferenciaPix(transferencia: TransferenciaPix) {
   return transferencia.realizadaEm ?? transferencia.canceladaEm ?? transferencia.criadaEm;
 }
 
+export function tituloTransferenciaPix(transferencia: TransferenciaPix, recebido: boolean) {
+  if (transferencia.status === "PENDENTE") return transferencia.dataAgendamento ? "PIX agendado" : "PIX pendente";
+  if (transferencia.status === "CANCELADA") return "PIX cancelado";
+  if (transferencia.status === "ESTORNADA") return recebido ? "PIX recebido · estornado" : "PIX enviado · estornado";
+  if (transferencia.status === "SUSPEITA") return recebido ? "PIX recebido · suspeito" : "PIX enviado · suspeito";
+  return recebido ? "PIX recebido" : "PIX enviado";
+}
+
+export function statusTransferenciaPix(transferencia: TransferenciaPix, recebido: boolean) {
+  if (transferencia.status === "PENDENTE") {
+    return transferencia.dataAgendamento
+      ? `Agendado para ${formatarDataPix(transferencia.dataAgendamento)}`
+      : recebido ? "Aguardando decisão do remetente" : "Aguardando sua decisão";
+  }
+  if (transferencia.status === "CANCELADA") return "Cancelada";
+  if (transferencia.status === "ESTORNADA") return "Estornada";
+  return undefined;
+}
+
+export function valorTransferenciaPix(transferencia: TransferenciaPix, recebido: boolean) {
+  if (transferencia.status === "PENDENTE" || transferencia.status === "CANCELADA" || transferencia.status === "ESTORNADA") {
+    return transferencia.valor;
+  }
+  return recebido ? transferencia.valor : -transferencia.valor;
+}
+
+export function transferenciaNeutra(transferencia: TransferenciaPix) {
+  return transferencia.status === "PENDENTE" || transferencia.status === "CANCELADA"
+    || transferencia.status === "ESTORNADA";
+}
+
 export function rotuloConta(conta: Conta) {
   const tipo = conta.tipoConta === "CORRENTE" ? "Corrente" : "Poupança";
   return `${tipo} · Ag ${conta.agencia} · Conta ${conta.numero}`;
@@ -66,6 +97,7 @@ export function obterRascunhoPix(usuarioId: string): RascunhoPix | null {
         contaOrigemId: rascunho.contaOrigemId,
         chaveDestino: rascunho.chaveDestino,
         valor: rascunho.valor,
+        dataAgendamento: typeof rascunho.dataAgendamento === "string" ? rascunho.dataAgendamento : null,
       };
     }
   } catch {

@@ -95,6 +95,8 @@ Transferências entre contas ByeBank acima de `R$ 20.000,00` são registradas co
 
 O status e os instantes de solicitação, realização e cancelamento aparecem no extrato e no detalhe da transação. Em bancos criados antes desta alteração, aplique uma vez [`db/migrations/001_transacoes_suspeitas.sql`](../db/migrations/001_transacoes_suspeitas.sql); bancos novos recebem a restrição atualizada pelo `init.sql`.
 
+Antes de atualizar um banco existente para esta versão, aplique também a migração [`002_preserva_suspeita_pix.sql`](../db/migrations/002_preserva_suspeita_pix.sql) uma vez. Ela marca as transferências que já estavam como `SUSPEITA` para que continuem contando depois do estorno. Bancos novos já recebem a coluna pelo `init.sql`.
+
 ## Cascade de remoção
 
 ### Comportamento em memória

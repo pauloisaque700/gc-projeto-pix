@@ -45,6 +45,18 @@ public class ServicoTransferenciaPixMysql extends ServicoTransferenciaPix {
     }
 
     @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public TransferenciaPix executarAgendada(UUID transferenciaId, UUID contaOrigemId) {
+        return super.executarAgendada(transferenciaId, contaOrigemId);
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public TransferenciaPix estornar(UUID transferenciaId, UUID contaOrigemId) {
+        return super.estornar(transferenciaId, contaOrigemId);
+    }
+
+    @Override
     protected TransferenciaPix movimentar(UUID origemId, UUID destinoId,
                                           BiFunction<ContaBancaria, ContaBancaria, TransferenciaPix> operacao) {
         if (origemId == null) {

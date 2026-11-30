@@ -108,6 +108,23 @@ public final class ContaBancaria {
         atualizadaEm = Instant.now();
     }
 
+    /** Estorno credita mesmo quando a conta está bloqueada, pois o valor precisa voltar ao remetente. */
+    public synchronized void creditarEstorno(Dinheiro valor) {
+        validarValorPositivo(valor);
+        saldo = saldo.somar(valor);
+        atualizadaEm = Instant.now();
+    }
+
+    /** Estorno debita mesmo quando a conta está bloqueada, desde que haja saldo. */
+    public synchronized void debitarEstorno(Dinheiro valor) {
+        validarValorPositivo(valor);
+        if (!saldo.ehMaiorOuIgualA(valor)) {
+            throw new IllegalStateException("Saldo insuficiente para realizar a operação.");
+        }
+        saldo = saldo.subtrair(valor);
+        atualizadaEm = Instant.now();
+    }
+
     public synchronized boolean temSaldoSuficiente(Dinheiro valor) {
         return saldo.ehMaiorOuIgualA(valor);
     }

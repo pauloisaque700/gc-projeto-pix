@@ -254,6 +254,7 @@ export interface TransferirPixRequest {
   contaOrigemId: string;
   chaveDestino: string;
   valor: number;
+  dataAgendamento?: string | null;
 }
 
 export interface TransferenciaPix {
@@ -265,6 +266,7 @@ export interface TransferenciaPix {
   recebimentoExterno: boolean;
   origemExterna: string | null;
   criadaEm: string;
+  dataAgendamento: string | null;
   realizadaEm: string | null;
   canceladaEm: string | null;
   status: "PENDENTE" | "CONCLUIDA" | "SUSPEITA" | "CANCELADA" | "ESTORNADA" | "FALHOU";
@@ -290,6 +292,20 @@ export function decidirTransferenciaPix(id: string, contaOrigemId: string, decis
   return request<TransferenciaPix>(`/api/pix/transferencias/${encodeURIComponent(id)}/decisao`, {
     method: "PATCH",
     body: JSON.stringify({ contaOrigemId, decisao }),
+  });
+}
+
+export function executarTransferenciaAgendada(id: string, contaOrigemId: string) {
+  return request<TransferenciaPix>(`/api/pix/transferencias/${encodeURIComponent(id)}/executar`, {
+    method: "POST",
+    body: JSON.stringify({ contaOrigemId }),
+  });
+}
+
+export function estornarTransferenciaPix(id: string, contaOrigemId: string) {
+  return request<TransferenciaPix>(`/api/pix/transferencias/${encodeURIComponent(id)}/estornar`, {
+    method: "POST",
+    body: JSON.stringify({ contaOrigemId }),
   });
 }
 

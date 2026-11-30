@@ -16,6 +16,7 @@ public record TransferenciaPixResponse(
         boolean recebimentoExterno,
         String origemExterna,
         Instant criadaEm,
+        Instant dataAgendamento,
         Instant realizadaEm,
         Instant canceladaEm,
         StatusTransferenciaPix status
@@ -30,6 +31,7 @@ public record TransferenciaPixResponse(
                 transferencia.ehRecebimentoExterno(),
                 transferencia.getOrigemExterna(),
                 transferencia.getCriadaEm(),
+                transferencia.getDataAgendamento(),
                 transferencia.getRealizadaEm(),
                 transferencia.getCanceladaEm(),
                 transferencia.getStatus()

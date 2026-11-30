@@ -85,6 +85,7 @@ CREATE TABLE transferencia_pix (
     chave_destino_utilizada VARCHAR(255) NOT NULL,
     valor DECIMAL(15,2) NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'CONCLUIDA',
+    suspeita_original BOOLEAN NOT NULL DEFAULT FALSE,
     origem_externa TEXT NULL,
     latitude DECIMAL(10,8) NULL,
     longitude DECIMAL(11,8) NULL,

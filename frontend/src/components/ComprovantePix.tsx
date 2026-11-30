@@ -4,7 +4,15 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Check } from "lucide-react";
-import { buscarConta, buscarTransferenciaPix, decidirTransferenciaPix, type Conta, type TransferenciaPix } from "../lib/api";
+import {
+  buscarConta,
+  buscarTransferenciaPix,
+  decidirTransferenciaPix,
+  estornarTransferenciaPix,
+  executarTransferenciaAgendada,
+  type Conta,
+  type TransferenciaPix,
+} from "../lib/api";
 import { dataReferenciaPix, formatarDataPix, formatarMoeda, linkDetalhesPix } from "../lib/pix";
 import { obterSessaoLocal, type SessaoLocal } from "../lib/session";
 import { useDadosDaSessao, type DadosDaSessao } from "../lib/use-dados-da-sessao";
@@ -19,6 +27,8 @@ interface OperacaoPix {
   nomeContraparte: string;
   contaId: string;
 }
+
+const AVISO_BLOQUEIO = "Sua conta está bloqueada para novos envios e recebimentos.";
 
 export default function ComprovantePix({ sucesso = false }: { sucesso?: boolean }) {
   return (
@@ -49,10 +59,23 @@ function Comprovante({ id, contaId, sucesso, sessao, dados, erroSessao, recarreg
   const [operacao, setOperacao] = useState<OperacaoPix | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [decidindo, setDecidindo] = useState(false);
-  const [aviso, setAviso] = useState<string | null>(null);
+  const [executando, setExecutando] = useState(false);
+  const [estornando, setEstornando] = useState(false);
+  const [bloqueioConfirmado, setBloqueioConfirmado] = useState(false);
+
+  async function avisarSeContaBloqueada(contaIdAtual: string) {
+    try {
+      const contaAtualizada = await buscarConta(contaIdAtual);
+      if (obterSessaoLocal() === sessao && contaAtualizada.status === "BLOQUEADA") {
+        setBloqueioConfirmado(true);
+      }
+    } catch {
+      // A operação já foi concluída; uma falha ao atualizar o aviso não altera a transação.
+    }
+  }
 
   async function decidir(decisao: "CANCELAR" | "CONTINUAR") {
-    if (!operacao || decidindo || obterSessaoLocal() !== sessao) return;
+    if (!operacao || decidindo || executando || obterSessaoLocal() !== sessao) return;
     setDecidindo(true);
     setErro(null);
     try {
@@ -61,17 +84,7 @@ function Comprovante({ id, contaId, sucesso, sessao, dados, erroSessao, recarreg
       );
       if (obterSessaoLocal() === sessao) {
         setOperacao({ ...operacao, transferencia });
-        setAviso(null);
-        if (decisao === "CONTINUAR") {
-          try {
-            const contaAtualizada = await buscarConta(operacao.contaId);
-            if (obterSessaoLocal() === sessao && contaAtualizada.status === "BLOQUEADA") {
-              setAviso("Você realizou três ou mais PIX suspeitos. Sua conta foi bloqueada para novos envios e recebimentos.");
-            }
-          } catch {
-            // A autorização já foi concluída; uma falha ao atualizar o aviso não altera a transação.
-          }
-        }
+        if (decisao === "CONTINUAR") await avisarSeContaBloqueada(operacao.contaId);
       }
     } catch (falha) {
       if (obterSessaoLocal() === sessao) {
@@ -79,6 +92,42 @@ function Comprovante({ id, contaId, sucesso, sessao, dados, erroSessao, recarreg
       }
     } finally {
       if (obterSessaoLocal() === sessao) setDecidindo(false);
+    }
+  }
+
+  async function executar() {
+    if (!operacao || executando || decidindo || obterSessaoLocal() !== sessao) return;
+    setExecutando(true);
+    setErro(null);
+    try {
+      const transferencia = await executarTransferenciaAgendada(operacao.transferencia.id, operacao.contaId);
+      if (obterSessaoLocal() === sessao) {
+        setOperacao({ ...operacao, transferencia });
+        if (transferencia.status === "SUSPEITA") await avisarSeContaBloqueada(operacao.contaId);
+      }
+    } catch (falha) {
+      if (obterSessaoLocal() === sessao) {
+        setErro(falha instanceof Error ? falha.message : "Não foi possível executar o agendamento.");
+      }
+    } finally {
+      if (obterSessaoLocal() === sessao) setExecutando(false);
+    }
+  }
+
+  async function estornar() {
+    if (!operacao || !podeEstornar || decidindo || executando || estornando || obterSessaoLocal() !== sessao) return;
+    if (!window.confirm("Deseja estornar esta transferência? O valor voltará para a conta de origem.")) return;
+    setEstornando(true);
+    setErro(null);
+    try {
+      const transferencia = await estornarTransferenciaPix(operacao.transferencia.id, operacao.contaId);
+      if (obterSessaoLocal() === sessao) setOperacao({ ...operacao, transferencia });
+    } catch (falha) {
+      if (obterSessaoLocal() === sessao) {
+        setErro(falha instanceof Error ? falha.message : "Não foi possível estornar a transferência.");
+      }
+    } finally {
+      if (obterSessaoLocal() === sessao) setEstornando(false);
     }
   }
 
@@ -117,9 +166,22 @@ function Comprovante({ id, contaId, sucesso, sessao, dados, erroSessao, recarreg
   const remetente = Boolean(operacao && operacao.transferencia.contaOrigemId === operacao.contaId);
   const cancelada = operacao?.transferencia.status === "CANCELADA";
   const suspeita = operacao?.transferencia.status === "SUSPEITA";
+  const estornada = operacao?.transferencia.status === "ESTORNADA";
+  const agendada = Boolean(operacao?.transferencia.dataAgendamento);
+  const podeEstornar = Boolean(operacao?.enviado && (operacao.transferencia.status === "CONCLUIDA"
+    || operacao.transferencia.status === "SUSPEITA"));
+  const mostrarBloqueio = bloqueioConfirmado || (suspeita && remetente
+    && dados?.contas.some((conta) => conta.id === operacao?.contaId && conta.status === "BLOQUEADA"));
   const volta = operacao && !sucesso
     ? `/conta/historico-transacoes?contaId=${encodeURIComponent(operacao.contaId)}`
     : "/tela-principal";
+
+  const rotuloStatus = pendente
+    ? (agendada ? "Agendado" : "Pendente de autorização")
+    : cancelada ? "Cancelada"
+      : estornada ? "Estornada"
+        : suspeita ? "Suspeita"
+          : "Concluída";
 
   return (
     <Tela>
@@ -129,7 +191,7 @@ function Comprovante({ id, contaId, sucesso, sessao, dados, erroSessao, recarreg
       {!operacao && !mensagem && <p role="status">Carregando transferência...</p>}
       {operacao && (
         <div className="flex flex-col gap-4">
-          {sucesso && !pendente && !cancelada && (
+          {sucesso && !pendente && !cancelada && !estornada && (
             <div role="status" className="flex items-center gap-2 text-emerald-700">
               <Check className="h-6 w-6" /> Transferência executada com sucesso.
             </div>
@@ -146,16 +208,28 @@ function Comprovante({ id, contaId, sucesso, sessao, dados, erroSessao, recarreg
               </div>
               <div className="flex justify-between gap-4"><dt>Chave PIX</dt><dd className="break-all text-right">{operacao.transferencia.chaveDestinoUtilizada}</dd></div>
               <div className="flex justify-between gap-4"><dt>{pendente || cancelada ? "Solicitada em" : "Data e hora"}</dt><dd className="text-right">{formatarDataPix(cancelada ? operacao.transferencia.criadaEm : dataReferenciaPix(operacao.transferencia))}</dd></div>
+              {agendada && operacao.transferencia.dataAgendamento && (
+                <div className="flex justify-between gap-4"><dt>Agendado para</dt><dd className="text-right">{formatarDataPix(operacao.transferencia.dataAgendamento)}</dd></div>
+              )}
               <div className="flex justify-between gap-4"><dt>ID da transação</dt><dd className="break-all text-right">{operacao.transferencia.id}</dd></div>
-              <div className="flex justify-between gap-4"><dt>Status</dt><dd className="text-right font-semibold">{pendente ? "Pendente de autorização" : cancelada ? "Cancelada" : suspeita ? "Suspeita" : "Concluída"}</dd></div>
+              <div className="flex justify-between gap-4"><dt>Status</dt><dd className="text-right font-semibold">{rotuloStatus}</dd></div>
               {cancelada && operacao.transferencia.canceladaEm && <div className="flex justify-between gap-4"><dt>Cancelada em</dt><dd className="text-right">{formatarDataPix(operacao.transferencia.canceladaEm)}</dd></div>}
             </dl>
           </Card>
           {pendente && remetente ? (
             <div className="flex flex-col gap-3">
-              <p className="text-sm text-amber-800">O valor não foi debitado. Confirme se deseja autorizar este PIX acima de R$ 20.000,00.</p>
-              <BotaoGrande text="Continuar com o PIX" isLoading={decidindo} onClick={() => void decidir("CONTINUAR")} />
-              <button type="button" disabled={decidindo} onClick={() => void decidir("CANCELAR")}
+              <p className="text-sm text-amber-800">
+                {agendada
+                  ? "O valor ainda não foi debitado. Você pode executar o agendamento agora ou cancelar."
+                  : "O valor não foi debitado. Confirme se deseja autorizar este PIX acima de R$ 20.000,00."}
+              </p>
+              {agendada && (
+                <BotaoGrande text="Executar agora" isLoading={executando} disabled={decidindo} onClick={() => void executar()} />
+              )}
+              {!agendada && (
+                <BotaoGrande text="Continuar com o PIX" isLoading={decidindo} onClick={() => void decidir("CONTINUAR")} />
+              )}
+              <button type="button" disabled={decidindo || executando} onClick={() => void decidir("CANCELAR")}
                 className="rounded-xl border border-slate-200 py-4 text-sm font-semibold text-slate-700 disabled:opacity-60">
                 Cancelar transação
               </button>
@@ -167,11 +241,20 @@ function Comprovante({ id, contaId, sucesso, sessao, dados, erroSessao, recarreg
               </Link>
               <Link href="/tela-principal" className="rounded-xl bg-indigo-600 py-4 text-center text-sm font-semibold text-white">Voltar ao início</Link>
             </>
-          ) : suspeita ? <>
+          ) : null}
+          {suspeita && (
             <p role="status" className="text-sm text-amber-800">PIX autorizado e registrado no histórico como suspeito.</p>
-            {aviso && <p role="alert" className="text-sm text-red-700">{aviso}</p>}
-          </>
-            : !pendente && !cancelada ? <p className="text-xs text-slate-600">A solicitação de estorno está indisponível na API atual.</p> : null}
+          )}
+          {mostrarBloqueio && <p role="alert" className="text-sm text-red-700">{AVISO_BLOQUEIO}</p>}
+          {estornada && (
+            <p role="status" className="text-sm text-slate-700">Esta transferência foi estornada e o valor voltou para a conta de origem.</p>
+          )}
+          {podeEstornar && (
+            <button type="button" disabled={estornando || executando || decidindo} onClick={() => void estornar()}
+              className="rounded-xl border border-red-200 py-4 text-sm font-semibold text-red-600 disabled:opacity-60">
+              {estornando ? "Estornando..." : "Estornar transferência"}
+            </button>
+          )}
         </div>
       )}
     </Tela>

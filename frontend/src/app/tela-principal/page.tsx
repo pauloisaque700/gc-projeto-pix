@@ -18,7 +18,7 @@ import {
 } from "lucide-react"
 import Tela from "../../components/Tela"
 import Card from "../../components/Card"
-import { dataReferenciaPix, formatarDataPix, formatarMoeda, linkDetalhesPix } from "../../lib/pix"
+import { dataReferenciaPix, formatarDataPix, formatarMoeda, linkDetalhesPix, tituloTransferenciaPix, transferenciaNeutra, valorTransferenciaPix } from "../../lib/pix"
 import { useDadosDaSessao } from "../../lib/use-dados-da-sessao"
 import { useExtratoPix } from "../../lib/use-extrato-pix"
 
@@ -175,10 +175,10 @@ export default function Inicio() {
                     : <ArrowUpRight className="h-6 w-6 text-[#FF5B65]" />}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <span className="block font-bold text-slate-900">{item.status === "PENDENTE" ? "PIX pendente" : item.status === "CANCELADA" ? "PIX cancelado" : item.status === "SUSPEITA" ? (recebido ? "PIX recebido · suspeito" : "PIX enviado · suspeito") : recebido ? "PIX recebido" : "PIX enviado"}</span>
+                  <span className="block font-bold text-slate-900">{tituloTransferenciaPix(item, recebido)}</span>
                   <span className="text-sm text-slate-500">{formatarDataPix(dataReferenciaPix(item))}</span>
                 </div>
-                <span className="font-semibold">{item.status === "PENDENTE" || item.status === "CANCELADA" ? formatarMoeda(item.valor) : formatarMoeda(recebido ? item.valor : -item.valor)}</span>
+                <span className={`font-semibold ${transferenciaNeutra(item) ? "text-slate-700" : ""}`}>{formatarMoeda(valorTransferenciaPix(item, recebido))}</span>
               </Link>
             )
           })}
