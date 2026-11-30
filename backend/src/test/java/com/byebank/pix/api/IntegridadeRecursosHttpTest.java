@@ -35,6 +35,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -118,6 +119,28 @@ class IntegridadeRecursosHttpTest {
     }
 
     @Test
+    void deveEditarChaveSemTrocarIdOuContaNemAceitarValorDeOutraChave() throws Exception {
+        String localizacao = associarChave(contaPessoa, "EMAIL", "contato@example.test")
+                .andExpect(status().isCreated()).andReturn().getResponse().getHeader("Location");
+        URI chave = URI.create(localizacao);
+        String id = chave.getPath().substring(chave.getPath().lastIndexOf('/') + 1);
+        associarChave(contaEmpresa, "EMAIL", "empresa@example.test").andExpect(status().isCreated());
+
+        editarChave(chave, "EMAIL", " CONTATO@EXAMPLE.TEST ").andExpect(status().isOk())
+                .andExpect(jsonPath("$.valor").value("contato@example.test"));
+        editarChave(chave, "EMAIL", " EMPRESA@EXAMPLE.TEST ").andExpect(status().is(422));
+        editarChave(chave, "CPF", "111.444.777-35").andExpect(status().is(422));
+        editarChave(chave, "CPF", "529.982.247-25").andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.contaId").value(contaPessoa.getId().toString()))
+                .andExpect(jsonPath("$.tipo").value("CPF"))
+                .andExpect(jsonPath("$.valor").value("52998224725"));
+        mvc.perform(get("/api/chaves-pix/resolver").param("valor", "contato@example.test"))
+                .andExpect(status().isNotFound());
+        associarChave(contaEmpresa, "EMAIL", "contato@example.test").andExpect(status().isCreated());
+    }
+
+    @Test
     void deveDesativarUsuarioSemApagarContasChavesOuExtrato() throws Exception {
         UUID usuarioId = contaPessoa.getUsuarioId();
         associarChave(contaPessoa, "EMAIL", "pessoa@example.test").andExpect(status().isCreated());
@@ -159,6 +182,13 @@ class IntegridadeRecursosHttpTest {
                 "/api/contas/{id}/extrato-pix", "/api/pix/transferencias/{id}"}) {
             mvc.perform(get(rota, ausente)).andExpect(status().isNotFound());
         }
+    }
+
+    private ResultActions editarChave(URI chave, String tipo, String valor) throws Exception {
+        return mvc.perform(put(chave).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"tipo":"%s","valor":"%s"}
+                        """.formatted(tipo, valor)));
     }
 
     private ResultActions associarChave(ContaBancaria conta, String tipo, String valor) throws Exception {

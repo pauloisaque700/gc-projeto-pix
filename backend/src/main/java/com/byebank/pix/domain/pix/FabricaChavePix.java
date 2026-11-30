@@ -27,6 +27,10 @@ public final class FabricaChavePix {
         return chave;
     }
 
+    public static ChavePix editar(ChavePix atual, TipoChavePix tipo, String valor) {
+        return materializar(atual.getId(), tipo, valor, atual.getCriadaEm());
+    }
+
     private static ChavePix materializar(UUID id, TipoChavePix tipo, String valor, Instant criadaEm) {
         return switch (tipo) {
             case CPF -> new ChavePixCpf(id, valor, criadaEm);

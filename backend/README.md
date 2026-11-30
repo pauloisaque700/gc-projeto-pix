@@ -89,7 +89,7 @@ No perfil `memoria`, erros durante o PIX restauram os saldos e removem o registr
 
 No perfil `mysql`, débito, crédito e registro do PIX fazem parte da mesma transação. O MySQL bloqueia as contas com `SELECT ... FOR UPDATE` em ordem de UUID. A transação usa `READ COMMITTED` para conferir o saldo e o total do dia após obter os bloqueios. Se alguma etapa falhar, a transação desfaz a operação inteira.
 
-O extrato mantém os PIX já registrados. Novos envios e recebimentos PIX são recusados com `422` quando uma das contas tem titular inativo, incluindo recebimento externo. Chaves suspensas continuam guardadas e ficam indisponíveis para receber PIX. Edição e desbloqueio de chaves seguem sem rotas na API atual.
+O extrato mantém os PIX já registrados. Novos envios e recebimentos PIX são recusados com `422` quando uma das contas tem titular inativo, incluindo recebimento externo. Chaves suspensas continuam guardadas e ficam indisponíveis para receber PIX. Use `PUT /api/chaves-pix/{id}` com `tipo` e `valor` para editar uma chave mantendo o mesmo ID e a mesma conta.
 
 ## Cascade de remoção
 

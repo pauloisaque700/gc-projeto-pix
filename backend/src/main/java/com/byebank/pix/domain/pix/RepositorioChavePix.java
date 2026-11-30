@@ -7,6 +7,8 @@ import java.util.UUID;
 public interface RepositorioChavePix {
     ChavePix salvar(ChavePix chave);
 
+    ChavePix atualizar(ChavePix chave);
+
     Optional<ChavePix> buscarPorId(UUID id);
 
     Optional<ChavePix> buscarPorValor(String valor);

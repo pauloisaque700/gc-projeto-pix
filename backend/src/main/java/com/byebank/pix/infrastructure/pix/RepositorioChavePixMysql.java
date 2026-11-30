@@ -44,16 +44,35 @@ public class RepositorioChavePixMysql implements RepositorioChavePix {
                     .param("criadaEm", LocalDateTime.ofInstant(chave.getCriadaEm(), ZoneOffset.UTC)).update();
             return chave;
         } catch (DuplicateKeyException erro) {
-            if (ErrosMysql.indiceDuplicado(erro, "uk_chave_valor")) {
-                throw new RegraDeNegocioException("Esta chave PIX já está associada a outra conta.");
-            }
-            throw erro;
+            throw traduzirDuplicidade(erro);
         } catch (DataAccessException erro) {
             if (ErrosMysql.referenciaInexistente(erro) || ErrosMysql.regraDoEsquema(erro)) {
                 throw new RecursoNaoEncontradoException("Conta bancária não encontrada.");
             }
             throw erro;
         }
+    }
+
+    @Override
+    public ChavePix atualizar(ChavePix chave) {
+        try {
+            int alteradas = jdbc.sql("UPDATE chave_pix SET tipo = :tipo, valor = :valor WHERE id = :id")
+                    .param("tipo", chave.getTipo().name()).param("valor", chave.getValor())
+                    .param("id", chave.getId().toString()).update();
+            if (alteradas == 0 && buscarPorId(chave.getId()).isEmpty()) {
+                throw new RecursoNaoEncontradoException("Chave PIX não encontrada.");
+            }
+            return chave;
+        } catch (DuplicateKeyException erro) {
+            throw traduzirDuplicidade(erro);
+        }
+    }
+
+    private RuntimeException traduzirDuplicidade(DuplicateKeyException erro) {
+        if (ErrosMysql.indiceDuplicado(erro, "uk_chave_valor")) {
+            return new RegraDeNegocioException("Esta chave PIX já está associada a outra conta.");
+        }
+        return erro;
     }
 
     @Override
