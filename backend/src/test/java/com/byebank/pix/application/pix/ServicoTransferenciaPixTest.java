@@ -4,6 +4,7 @@ import com.byebank.pix.application.comum.RecursoNaoEncontradoException;
 import com.byebank.pix.application.comum.RegraDeNegocioException;
 import com.byebank.pix.domain.conta.ContaBancaria;
 import com.byebank.pix.domain.conta.Dinheiro;
+import com.byebank.pix.domain.pix.StatusTransferenciaPix;
 import com.byebank.pix.domain.pix.TipoChavePix;
 import com.byebank.pix.domain.pix.TransferenciaPix;
 import com.byebank.pix.domain.usuario.Documento;
@@ -336,6 +337,25 @@ class ServicoTransferenciaPixTest {
         var extratoDestino = servicoTransferencia.listarExtrato(contaDestino.getId());
         assertEquals(2, extratoDestino.size());
         assertTrue(extratoDestino.containsAll(creditadas));
+    }
+
+    @Test
+    void deveOrdenarExtratoPorRealizacaoCancelamentoOuCriacao() {
+        UUID origem = contaOrigem.getId();
+        UUID destino = contaDestino.getId();
+        Dinheiro valor = Dinheiro.de(new BigDecimal("30.00"));
+        Instant inicio = Instant.parse("2026-01-01T12:00:00Z");
+        var concluida = repositorioTransferencia.salvar(TransferenciaPix.reconstituir(
+                UUID.randomUUID(), origem, destino, CHAVE_DESTINO, valor, null,
+                inicio, inicio.plusSeconds(20), null, StatusTransferenciaPix.CONCLUIDA));
+        var cancelada = repositorioTransferencia.salvar(TransferenciaPix.reconstituir(
+                UUID.randomUUID(), origem, destino, CHAVE_DESTINO, valor, null,
+                inicio.plusSeconds(10), null, inicio.plusSeconds(30), StatusTransferenciaPix.CANCELADA));
+        var pendente = repositorioTransferencia.salvar(TransferenciaPix.reconstituir(
+                UUID.randomUUID(), origem, destino, CHAVE_DESTINO, valor, null,
+                inicio.plusSeconds(15), null, null, StatusTransferenciaPix.PENDENTE));
+
+        assertEquals(List.of(cancelada, concluida, pendente), servicoTransferencia.listarExtrato(origem));
     }
 
     private void injetarFalhaDepoisDeRegistrar(Throwable falha) {
