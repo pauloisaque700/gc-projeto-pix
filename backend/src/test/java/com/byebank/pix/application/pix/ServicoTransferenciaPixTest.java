@@ -42,6 +42,7 @@ class ServicoTransferenciaPixTest {
     private static final String CHAVE_ORIGEM = "origem@exemplo.com";
     private static final String CHAVE_DESTINO = "destino@exemplo.com";
 
+    private RepositorioUsuarioEmMemoria repositorioUsuario;
     private RepositorioContaBancariaEmMemoria repositorioConta;
     private RepositorioChavePixEmMemoria repositorioChave;
     private RepositorioTransferenciaPixEmMemoria repositorioTransferencia;
@@ -51,7 +52,7 @@ class ServicoTransferenciaPixTest {
 
     @BeforeEach
     void preparar() {
-        RepositorioUsuarioEmMemoria repositorioUsuario = new RepositorioUsuarioEmMemoria();
+        repositorioUsuario = new RepositorioUsuarioEmMemoria();
         repositorioConta = new RepositorioContaBancariaEmMemoria();
         repositorioChave = new RepositorioChavePixEmMemoria();
         repositorioTransferencia = new RepositorioTransferenciaPixEmMemoria();
@@ -78,7 +79,7 @@ class ServicoTransferenciaPixTest {
         servicoChave.associar(new AssociarChavePixCommand(contaOrigem.getId(), TipoChavePix.EMAIL, CHAVE_ORIGEM));
         servicoChave.associar(new AssociarChavePixCommand(contaDestino.getId(), TipoChavePix.EMAIL, CHAVE_DESTINO));
 
-        servicoTransferencia = new ServicoTransferenciaPix(repositorioConta, repositorioChave, repositorioTransferencia);
+        servicoTransferencia = new ServicoTransferenciaPix(repositorioConta, repositorioChave, repositorioTransferencia, repositorioUsuario);
     }
 
     @Test
@@ -257,7 +258,7 @@ class ServicoTransferenciaPixTest {
             invocacao.callRealMethod();
             throw falha;
         }).when(repositorioConta).salvar(contaDestino);
-        servicoTransferencia = new ServicoTransferenciaPix(repositorioConta, repositorioChave, repositorioTransferencia);
+        servicoTransferencia = new ServicoTransferenciaPix(repositorioConta, repositorioChave, repositorioTransferencia, repositorioUsuario);
         var antes = estadoDasContas();
 
         assertSame(falha, assertThrows(IllegalStateException.class, () -> transferir(CHAVE_DESTINO, "10.00")));
@@ -344,7 +345,7 @@ class ServicoTransferenciaPixTest {
             invocacao.callRealMethod();
             throw falha;
         }).when(repositorioTransferencia).salvar(any(TransferenciaPix.class));
-        servicoTransferencia = new ServicoTransferenciaPix(repositorioConta, repositorioChave, repositorioTransferencia);
+        servicoTransferencia = new ServicoTransferenciaPix(repositorioConta, repositorioChave, repositorioTransferencia, repositorioUsuario);
     }
 
     private void conferirApenasUmEnvioConcorrente(String mensagem) throws Exception {

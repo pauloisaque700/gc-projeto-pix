@@ -43,6 +43,10 @@ export function useDadosDaSessao() {
         }
 
         const [usuario, contas] = await Promise.all([buscarUsuario(id), listarContasDoUsuario(id)]);
+        if (usuario.status !== "ATIVO") {
+          voltarAoLogin();
+          return;
+        }
         if (sessaoValida()) setResultado({ sessao, tentativa, dados: { usuario, contas }, erro: null });
       } catch (error) {
         if (!sessaoValida()) return;

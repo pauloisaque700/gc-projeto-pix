@@ -8,8 +8,8 @@ import BotaoGrande from '../../../components/BotaoGrande'
 import { User, Mail, Phone, CreditCard, Landmark, Hash, Wallet, AlertCircle, CheckCircle2, Camera } from 'lucide-react'
 import { Suspense, useState, type ReactNode } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { atualizarConta, atualizarUsuario, definirLimiteDiario, definirNotificacao, type Conta, type UsuarioResponse } from '../../../lib/api'
-import { obterSessaoLocal, type SessaoLocal } from '../../../lib/session'
+import { atualizarConta, atualizarUsuario, definirLimiteDiario, definirNotificacao, desativarUsuario, type Conta, type UsuarioResponse } from '../../../lib/api'
+import { limparUsuarioLogado, obterSessaoLocal, type SessaoLocal } from '../../../lib/session'
 import { useDadosDaSessao } from '../../../lib/use-dados-da-sessao'
 
 const formatarMoeda = (valor: number) =>
@@ -84,8 +84,34 @@ function EditarConta({ sessao, usuario, contaInicial, contaSelecionadaId }: {
   const [limite, setLimite] = useState(contaInicial ? formatarMoeda(contaInicial.limiteDiario) : '')
   const [notificacao, setNotificacao] = useState(contaInicial?.notificacao ?? null)
   const [salvando, setSalvando] = useState(false)
+  const [desativando, setDesativando] = useState(false)
   const [erro, setErro] = useState('')
   const [sucesso, setSucesso] = useState('')
+  const ocupado = salvando || desativando
+
+  function sair() {
+    if (obterSessaoLocal() === sessao && limparUsuarioLogado(usuario.id)) {
+      router.replace('/login/tela-login')
+    }
+  }
+
+  async function desativar() {
+    if (ocupado || obterSessaoLocal() !== sessao) return
+    if (!window.confirm('Desativar sua conta de usuário? Suas contas bancárias, chaves e histórico serão mantidos.')) return
+    setDesativando(true)
+    setErro('')
+    setSucesso('')
+    try {
+      await desativarUsuario(usuario.id)
+      sair()
+    } catch (error) {
+      if (obterSessaoLocal() === sessao) {
+        setErro(error instanceof Error ? error.message : 'Não foi possível desativar sua conta.')
+      }
+    } finally {
+      if (obterSessaoLocal() === sessao) setDesativando(false)
+    }
+  }
 
   const handleLimiteChange = (valor: string) => {
     const digitos = valor.replace(/\D/g, '')
@@ -94,7 +120,7 @@ function EditarConta({ sessao, usuario, contaInicial, contaSelecionadaId }: {
 
   const handleSalvar = async () => {
     const sessaoValida = () => obterSessaoLocal() === sessao
-    if (usuario.id !== sessao.usuarioId || salvando || !sessaoValida()) return
+    if (usuario.id !== sessao.usuarioId || ocupado || !sessaoValida()) return
     setErro('')
     setSucesso('')
     const nomeNormalizado = name.trim()
@@ -175,13 +201,14 @@ function EditarConta({ sessao, usuario, contaInicial, contaSelecionadaId }: {
       {erro && <p role="alert" className="flex items-start gap-2 text-sm text-red-600"><AlertCircle className="w-5 h-5 shrink-0" />{erro}</p>}
       {sucesso && <p role="status" className="flex items-start gap-2 text-sm text-emerald-600"><CheckCircle2 className="w-5 h-5 shrink-0" />{sucesso}</p>}
 
-      <fieldset disabled={salvando} className="min-w-0 flex flex-col gap-5" onChange={() => setSucesso('')}>
+      <fieldset disabled={ocupado} className="min-w-0 flex flex-col gap-5" onChange={() => setSucesso('')}>
         <Card>
           <h2 className="text-lg font-semibold text-slate-800">Dados pessoais</h2>
           <Input label="Nome completo" placeholder="Nome completo" icon={<User className={icone} />} value={name} onChange={(e) => setName(e.target.value)} />
           <Input label="E-mail" placeholder="seu@email.com" type="email" icon={<Mail className={icone} />} value={email} onChange={(e) => setEmail(e.target.value)} />
           <Input label="Telefone" placeholder="(00) 00000-0000" type="tel" icon={<Phone className={icone} />} value={telefone} onChange={(e) => setTelefone(e.target.value)} />
           <CampoLeitura label={tipoDocumento} value={documento} icon={<CreditCard className={icone} />} />
+          <CampoLeitura label="ID do usuário" value={usuario.id} icon={<Hash className={icone} />} />
         </Card>
 
         <Card>
@@ -206,10 +233,13 @@ function EditarConta({ sessao, usuario, contaInicial, contaSelecionadaId }: {
         </Card>
       </fieldset>
 
-      <BotaoGrande text="Salvar alterações" bgClass="bg-[#4F46E5] hover:bg-[#4338CA]" textClass="text-white font-semibold" widthClass="w-full" isLoading={salvando} onClick={handleSalvar} />
-      <BotaoGrande text="Remover conta" bgClass="bg-red-500 hover:bg-red-600" textClass="text-white font-semibold" widthClass="w-full" disabled={salvando || !conta} onClick={() => {
+      <BotaoGrande text="Salvar alterações" bgClass="bg-[#4F46E5] hover:bg-[#4338CA]" textClass="text-white font-semibold" widthClass="w-full" disabled={ocupado} isLoading={salvando} onClick={handleSalvar} />
+      <BotaoGrande text="Remover conta" bgClass="bg-red-500 hover:bg-red-600" textClass="text-white font-semibold" widthClass="w-full" disabled={ocupado || !conta} onClick={() => {
         if (conta && obterSessaoLocal() === sessao) router.push(`/login/tela-remover-conta?contaId=${encodeURIComponent(conta.id)}`)
       }} />
+      <BotaoGrande text="Sair" bgClass="bg-white" borderClass="border border-slate-200" textClass="text-slate-700 font-semibold" disabled={ocupado} onClick={sair} />
+      <BotaoGrande text="Desativar minha conta" bgClass="bg-white" borderClass="border border-red-200" textClass="text-red-700 font-semibold"
+        disabled={ocupado} isLoading={desativando} onClick={() => void desativar()} />
     </>
   )
 }

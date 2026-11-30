@@ -23,7 +23,7 @@ CREATE TABLE usuario (
     ),
     CONSTRAINT ck_usuario_telefone CHECK (telefone REGEXP '^[0-9]{10,11}$'),
     CONSTRAINT ck_usuario_email_normalizado CHECK (email = LOWER(email)),
-    CONSTRAINT ck_usuario_status CHECK (status IN ('ATIVO', 'ENCERRADO'))
+    CONSTRAINT ck_usuario_status CHECK (status IN ('ATIVO', 'INATIVO', 'ENCERRADO'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 CREATE TABLE conta_bancaria (

@@ -115,18 +115,65 @@ class PersistenciaMysqlTest {
                     UUID.fromString(usuarioId), "0002", conta.path("numero").asString())));
             assertThrows(RecursoNaoEncontradoException.class, () -> repositorio.inserir(ContaBancaria.criar(
                     UUID.fromString(inexistente), "0003", "123456")));
+        }
+    }
 
+    @Test
+    void deveDesativarPorDeleteEPreservarHistoricoSemNovosPix() throws Exception {
+        try (var contexto = iniciar(); var http = HttpClient.newHttpClient()) {
+            String usuarioId = requisicao(contexto, http, "POST", "/api/usuarios",
+                    cadastro("Pessoa Desativada", "12345678909", "inativo@example.test"), 201).path("id").asString();
+            String outroId = requisicao(contexto, http, "POST", "/api/usuarios",
+                    cadastro("Outra Pessoa", "93541134780", "ativo@example.test"), 201).path("id").asString();
+            String origem = requisicao(contexto, http, "POST", "/api/contas", novaConta(usuarioId, "0004"), 201)
+                    .path("id").asString();
+            String destino = requisicao(contexto, http, "POST", "/api/contas", novaConta(outroId, "0005"), 201)
+                    .path("id").asString();
+            String chave = requisicao(contexto, http, "POST", "/api/chaves-pix",
+                    "{\"contaId\":\"%s\",\"tipo\":\"EMAIL\",\"valor\":\"inativo@example.test\"}".formatted(origem), 201)
+                    .path("id").asString();
+            requisicao(contexto, http, "POST", "/api/chaves-pix",
+                    "{\"contaId\":\"%s\",\"tipo\":\"EMAIL\",\"valor\":\"ativo@example.test\"}".formatted(destino), 201);
+            String credito = """
+                    {"chaveDestino":"inativo@example.test","valor":40,"origemExterna":"Crédito de teste"}
+                    """;
+            requisicao(contexto, http, "POST", "/api/pix/recebimentos-externos", credito, 201);
+            String envio = "{\"contaOrigemId\":\"%s\",\"chaveDestino\":\"%s\",\"valor\":10}";
+            String pix = requisicao(contexto, http, "POST", "/api/pix/transferencias",
+                    envio.formatted(origem, "ativo@example.test"), 201).path("id").asString();
             JdbcClient jdbc = contexto.getBean(JdbcClient.class);
             String logId = UUID.randomUUID().toString();
             jdbc.sql("INSERT INTO log_login (id, usuario_id, data_hora) VALUES (:id, :usuario, UTC_TIMESTAMP(6))")
                     .param("id", logId).param("usuario", usuarioId).update();
-            requisicao(contexto, http, "DELETE", "/api/usuarios/" + usuarioId, null, 422);
-            requisicao(contexto, http, "GET", "/api/contas/" + contaId, null, 200);
-            jdbc.sql("DELETE FROM log_login WHERE id = :id").param("id", logId).update();
-            requisicao(contexto, http, "DELETE", "/api/usuarios/" + usuarioId, null, 204);
-            requisicao(contexto, http, "GET", "/api/usuarios/" + usuarioId, null, 404);
-            requisicao(contexto, http, "GET", "/api/contas/" + contaId, null, 404);
+
+            String usuario = "/api/usuarios/" + usuarioId;
+            requisicao(contexto, http, "POST", usuario + "/sessao-local", null, 200);
+            requisicao(contexto, http, "DELETE", usuario, null, 204);
+            requisicao(contexto, http, "POST", usuario + "/sessao-local", null, 422);
+            assertEquals("INATIVO", requisicao(contexto, http, "GET", usuario, null, 200).path("status").asString());
+            assertEquals(origem, requisicao(contexto, http, "GET", usuario + "/contas", null, 200)
+                    .get(0).path("id").asString());
+            requisicao(contexto, http, "GET", "/api/chaves-pix/" + chave, null, 200);
+            assertEquals(usuarioId, jdbc.sql("SELECT usuario_id FROM log_login WHERE id = :id")
+                    .param("id", logId).query(String.class).single());
+
+            requisicao(contexto, http, "POST", "/api/pix/transferencias", envio.formatted(origem, "ativo@example.test"), 422);
+            requisicao(contexto, http, "POST", "/api/pix/transferencias", envio.formatted(destino, "inativo@example.test"), 422);
+            requisicao(contexto, http, "POST", "/api/pix/recebimentos-externos", credito, 422);
+
+            assertEquals(new BigDecimal("30.00"), saldo(jdbc, origem));
+            assertEquals(new BigDecimal("10.00"), saldo(jdbc, destino));
+            var extratoOrigem = requisicao(contexto, http, "GET", "/api/contas/" + origem + "/extrato-pix", null, 200);
+            var extratoDestino = requisicao(contexto, http, "GET", "/api/contas/" + destino + "/extrato-pix", null, 200);
+            assertEquals(2, extratoOrigem.size());
+            assertEquals(1, extratoDestino.size());
+            assertEquals(pix, extratoDestino.get(0).path("id").asString());
         }
+    }
+
+    private BigDecimal saldo(JdbcClient jdbc, String contaId) {
+        return jdbc.sql("SELECT saldo FROM conta_bancaria WHERE id = :id")
+                .param("id", contaId).query(BigDecimal.class).single();
     }
 
     private ConfigurableApplicationContext iniciar() {

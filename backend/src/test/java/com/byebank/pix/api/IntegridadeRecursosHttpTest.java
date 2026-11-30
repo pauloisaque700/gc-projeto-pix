@@ -33,6 +33,7 @@ import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -60,10 +61,10 @@ class IntegridadeRecursosHttpTest {
         contaSemMovimento = contas.salvar(ContaBancaria.criar(pessoa.getId(), "0001", "100003"));
         var servicoConta = new ServicoContaBancaria(contas, usuarios, chaves, transferencias);
         mvc = MockMvcBuilders.standaloneSetup(
-                new UsuarioController(new ServicoUsuario(usuarios, servicoConta)),
+                new UsuarioController(new ServicoUsuario(usuarios)),
                 new ContaBancariaController(servicoConta),
                 new ChavePixController(new ServicoChavePix(chaves, contas, usuarios)),
-                new TransferenciaPixController(new ServicoTransferenciaPix(contas, chaves, transferencias)))
+                new TransferenciaPixController(new ServicoTransferenciaPix(contas, chaves, transferencias, usuarios)))
                 .setControllerAdvice(new ManipuladorDeExcecoesApi()).build();
     }
 
@@ -114,6 +115,34 @@ class IntegridadeRecursosHttpTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].valor").value(15.50));
         mvc.perform(get("/api/contas/{id}/extrato-pix", contaSemMovimento.getId()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void deveDesativarUsuarioSemApagarContasChavesOuExtrato() throws Exception {
+        UUID usuarioId = contaPessoa.getUsuarioId();
+        associarChave(contaPessoa, "EMAIL", "pessoa@example.test").andExpect(status().isCreated());
+        mvc.perform(post("/api/pix/recebimentos-externos").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"chaveDestino":"pessoa@example.test","valor":30,"origemExterna":"Crédito de teste"}
+                        """)).andExpect(status().isCreated());
+        mvc.perform(post("/api/usuarios/{id}/sessao-local", usuarioId))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ATIVO"));
+        mvc.perform(delete("/api/usuarios/{id}", usuarioId)).andExpect(status().isNoContent());
+        mvc.perform(post("/api/usuarios/{id}/sessao-local", usuarioId))
+                .andExpect(status().is(422)).andExpect(jsonPath("$.mensagem").value("Este usuário está inativo."));
+        mvc.perform(get("/api/usuarios/{id}", usuarioId))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("INATIVO"));
+        mvc.perform(get("/api/usuarios/{id}/contas", usuarioId))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+        mvc.perform(get("/api/contas/{id}/chaves-pix", contaPessoa.getId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].valor").value("pessoa@example.test"));
+        mvc.perform(get("/api/contas/{id}/extrato-pix", contaPessoa.getId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].valor").value(30));
+
+        UUID outroUsuarioId = contaEmpresa.getUsuarioId();
+        mvc.perform(patch("/api/usuarios/{id}/desativar", outroUsuarioId)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/usuarios/{id}", outroUsuarioId))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("INATIVO"));
     }
 
     @Test

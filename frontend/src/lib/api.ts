@@ -126,6 +126,7 @@ export interface UsuarioResponse {
   telefone: string;
   criadoEm: string;
   atualizadoEm: string;
+  status: "ATIVO" | "INATIVO";
 }
 
 export interface CriarUsuarioRequest {
@@ -151,6 +152,14 @@ export function criarUsuario(dados: CriarUsuarioRequest) {
 
 export function buscarUsuario(id: string) {
   return request<UsuarioResponse>(`/api/usuarios/${id}`, { cache: "no-store" });
+}
+
+export function entrarNaSessaoLocal(id: string) {
+  return request<UsuarioResponse>(`/api/usuarios/${encodeURIComponent(id)}/sessao-local`, { method: "POST" });
+}
+
+export function desativarUsuario(id: string) {
+  return request<void>(`/api/usuarios/${encodeURIComponent(id)}/desativar`, { method: "PATCH" });
 }
 
 export function atualizarUsuario(id: string, dados: AtualizarUsuarioRequest) {
