@@ -8,6 +8,7 @@ import {
   buscarConta,
   buscarTransferenciaPix,
   decidirTransferenciaPix,
+  estornarTransferenciaPix,
   executarTransferenciaAgendada,
   type Conta,
   type TransferenciaPix,
@@ -59,6 +60,7 @@ function Comprovante({ id, contaId, sucesso, sessao, dados, erroSessao, recarreg
   const [erro, setErro] = useState<string | null>(null);
   const [decidindo, setDecidindo] = useState(false);
   const [executando, setExecutando] = useState(false);
+  const [estornando, setEstornando] = useState(false);
   const [bloqueioConfirmado, setBloqueioConfirmado] = useState(false);
 
   async function avisarSeContaBloqueada(contaIdAtual: string) {
@@ -112,6 +114,23 @@ function Comprovante({ id, contaId, sucesso, sessao, dados, erroSessao, recarreg
     }
   }
 
+  async function estornar() {
+    if (!operacao || !podeEstornar || decidindo || executando || estornando || obterSessaoLocal() !== sessao) return;
+    if (!window.confirm("Deseja estornar esta transferência? O valor voltará para a conta de origem.")) return;
+    setEstornando(true);
+    setErro(null);
+    try {
+      const transferencia = await estornarTransferenciaPix(operacao.transferencia.id, operacao.contaId);
+      if (obterSessaoLocal() === sessao) setOperacao({ ...operacao, transferencia });
+    } catch (falha) {
+      if (obterSessaoLocal() === sessao) {
+        setErro(falha instanceof Error ? falha.message : "Não foi possível estornar a transferência.");
+      }
+    } finally {
+      if (obterSessaoLocal() === sessao) setEstornando(false);
+    }
+  }
+
   useEffect(() => {
     if (!id || !dados || obterSessaoLocal() !== sessao) return;
     let ativo = true;
@@ -147,7 +166,10 @@ function Comprovante({ id, contaId, sucesso, sessao, dados, erroSessao, recarreg
   const remetente = Boolean(operacao && operacao.transferencia.contaOrigemId === operacao.contaId);
   const cancelada = operacao?.transferencia.status === "CANCELADA";
   const suspeita = operacao?.transferencia.status === "SUSPEITA";
+  const estornada = operacao?.transferencia.status === "ESTORNADA";
   const agendada = Boolean(operacao?.transferencia.dataAgendamento);
+  const podeEstornar = Boolean(operacao?.enviado && (operacao.transferencia.status === "CONCLUIDA"
+    || operacao.transferencia.status === "SUSPEITA"));
   const mostrarBloqueio = bloqueioConfirmado || (suspeita && remetente
     && dados?.contas.some((conta) => conta.id === operacao?.contaId && conta.status === "BLOQUEADA"));
   const volta = operacao && !sucesso
@@ -157,7 +179,9 @@ function Comprovante({ id, contaId, sucesso, sessao, dados, erroSessao, recarreg
   const rotuloStatus = pendente
     ? (agendada ? "Agendado" : "Pendente de autorização")
     : cancelada ? "Cancelada"
-      : suspeita ? "Suspeita" : "Concluída";
+      : estornada ? "Estornada"
+        : suspeita ? "Suspeita"
+          : "Concluída";
 
   return (
     <Tela>
@@ -167,7 +191,7 @@ function Comprovante({ id, contaId, sucesso, sessao, dados, erroSessao, recarreg
       {!operacao && !mensagem && <p role="status">Carregando transferência...</p>}
       {operacao && (
         <div className="flex flex-col gap-4">
-          {sucesso && !pendente && !cancelada && (
+          {sucesso && !pendente && !cancelada && !estornada && (
             <div role="status" className="flex items-center gap-2 text-emerald-700">
               <Check className="h-6 w-6" /> Transferência executada com sucesso.
             </div>
@@ -222,6 +246,15 @@ function Comprovante({ id, contaId, sucesso, sessao, dados, erroSessao, recarreg
             <p role="status" className="text-sm text-amber-800">PIX autorizado e registrado no histórico como suspeito.</p>
           )}
           {mostrarBloqueio && <p role="alert" className="text-sm text-red-700">{AVISO_BLOQUEIO}</p>}
+          {estornada && (
+            <p role="status" className="text-sm text-slate-700">Esta transferência foi estornada e o valor voltou para a conta de origem.</p>
+          )}
+          {podeEstornar && (
+            <button type="button" disabled={estornando || executando || decidindo} onClick={() => void estornar()}
+              className="rounded-xl border border-red-200 py-4 text-sm font-semibold text-red-600 disabled:opacity-60">
+              {estornando ? "Estornando..." : "Estornar transferência"}
+            </button>
+          )}
         </div>
       )}
     </Tela>

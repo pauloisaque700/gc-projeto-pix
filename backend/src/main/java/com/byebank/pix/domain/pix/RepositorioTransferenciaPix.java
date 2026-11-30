@@ -17,10 +17,12 @@ public interface RepositorioTransferenciaPix {
     default long contarSuspeitasEnviadas(UUID contaOrigemId) {
         return listarPorConta(contaOrigemId).stream()
                 .filter(item -> contaOrigemId.equals(item.getContaOrigemId()))
-                .filter(item -> item.getStatus() == StatusTransferenciaPix.SUSPEITA).count();
+                .filter(TransferenciaPix::foiSuspeita).count();
     }
 
     List<TransferenciaPix> listarPorConta(UUID contaId);
+
+    void registrarEstorno(UUID transferenciaId, Dinheiro valor, Instant processadoEm);
 
     default Dinheiro totalDebitado(UUID contaId, Instant inicio, Instant fim) {
         return listarPorConta(contaId).stream()

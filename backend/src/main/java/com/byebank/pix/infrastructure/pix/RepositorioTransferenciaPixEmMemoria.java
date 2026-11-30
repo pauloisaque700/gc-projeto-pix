@@ -1,5 +1,6 @@
 package com.byebank.pix.infrastructure.pix;
 
+import com.byebank.pix.domain.conta.Dinheiro;
 import com.byebank.pix.domain.pix.RepositorioTransferenciaPix;
 import com.byebank.pix.domain.pix.TransferenciaPix;
 
@@ -8,6 +9,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Repository; 
@@ -17,6 +19,7 @@ import org.springframework.context.annotation.Profile;
 @Profile("!mysql")
 public class RepositorioTransferenciaPixEmMemoria implements RepositorioTransferenciaPix {
     private final Map<UUID, TransferenciaPix> transferenciasPorId = new ConcurrentHashMap<>();
+    private final Set<UUID> estornos = ConcurrentHashMap.newKeySet();
 
     @Override
     public TransferenciaPix salvar(TransferenciaPix transferencia) {
@@ -36,6 +39,15 @@ public class RepositorioTransferenciaPixEmMemoria implements RepositorioTransfer
                         || contaId.equals(transferencia.getContaDestinoId()))
                 .sorted(Comparator.comparing(RepositorioTransferenciaPixEmMemoria::dataReferencia).reversed())
                 .toList();
+    }
+
+    @Override
+    public void registrarEstorno(UUID transferenciaId, Dinheiro valor, Instant processadoEm) {
+        estornos.add(transferenciaId);
+    }
+
+    public boolean possuiEstorno(UUID transferenciaId) {
+        return estornos.contains(transferenciaId);
     }
 
     @Override

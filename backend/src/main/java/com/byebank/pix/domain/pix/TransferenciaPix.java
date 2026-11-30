@@ -19,10 +19,12 @@ public final class TransferenciaPix extends EntidadeBase {
     private Instant realizadaEm;
     private Instant canceladaEm;
     private volatile StatusTransferenciaPix status;
+    private volatile boolean suspeitaOriginal;
 
     private TransferenciaPix(UUID id, UUID contaOrigemId, UUID contaDestinoId, String chaveDestinoUtilizada,
                               Dinheiro valor, String origemExterna, Instant criadaEm, Instant dataAgendamento,
-                              Instant realizadaEm, Instant canceladaEm, StatusTransferenciaPix status) {
+                              Instant realizadaEm, Instant canceladaEm, StatusTransferenciaPix status,
+                              boolean suspeitaOriginal) {
         super(id);
         this.contaOrigemId = contaOrigemId;
         this.contaDestinoId = Objects.requireNonNull(contaDestinoId, "A conta de destino é obrigatória.");
@@ -37,6 +39,7 @@ public final class TransferenciaPix extends EntidadeBase {
         this.realizadaEm = realizadaEm;
         this.canceladaEm = canceladaEm;
         this.status = Objects.requireNonNull(status, "O status da transferência é obrigatório.");
+        this.suspeitaOriginal = suspeitaOriginal || status == StatusTransferenciaPix.SUSPEITA;
     }
 
     public static TransferenciaPix registrarEntreContas(UUID contaOrigemId, UUID contaDestinoId,
@@ -44,7 +47,7 @@ public final class TransferenciaPix extends EntidadeBase {
         Objects.requireNonNull(contaOrigemId, "A conta de origem é obrigatória.");
         Instant agora = Instant.now().truncatedTo(ChronoUnit.MICROS);
         return new TransferenciaPix(UUID.randomUUID(), contaOrigemId, contaDestinoId, chaveDestinoUtilizada,
-                valor, null, agora, null, agora, null, StatusTransferenciaPix.CONCLUIDA);
+                valor, null, agora, null, agora, null, StatusTransferenciaPix.CONCLUIDA, false);
     }
 
     public static TransferenciaPix registrarPendente(UUID contaOrigemId, UUID contaDestinoId,
@@ -52,7 +55,7 @@ public final class TransferenciaPix extends EntidadeBase {
         Objects.requireNonNull(contaOrigemId, "A conta de origem é obrigatória.");
         Instant agora = Instant.now().truncatedTo(ChronoUnit.MICROS);
         return new TransferenciaPix(UUID.randomUUID(), contaOrigemId, contaDestinoId, chaveDestinoUtilizada,
-                valor, null, agora, null, null, null, StatusTransferenciaPix.PENDENTE);
+                valor, null, agora, null, null, null, StatusTransferenciaPix.PENDENTE, false);
     }
 
     public static TransferenciaPix registrarAgendada(UUID contaOrigemId, UUID contaDestinoId,
@@ -62,7 +65,7 @@ public final class TransferenciaPix extends EntidadeBase {
         Objects.requireNonNull(dataAgendamento, "A data de agendamento é obrigatória.");
         Instant agora = Instant.now().truncatedTo(ChronoUnit.MICROS);
         return new TransferenciaPix(UUID.randomUUID(), contaOrigemId, contaDestinoId, chaveDestinoUtilizada,
-                valor, null, agora, dataAgendamento, null, null, StatusTransferenciaPix.PENDENTE);
+                valor, null, agora, dataAgendamento, null, null, StatusTransferenciaPix.PENDENTE, false);
     }
 
     public static TransferenciaPix registrarRecebimentoExterno(UUID contaDestinoId, String chaveDestinoUtilizada,
@@ -72,7 +75,7 @@ public final class TransferenciaPix extends EntidadeBase {
                 : origemExterna.trim();
         Instant agora = Instant.now().truncatedTo(ChronoUnit.MICROS);
         return new TransferenciaPix(UUID.randomUUID(), null, contaDestinoId, chaveDestinoUtilizada,
-                valor, descricao, agora, null, agora, null, StatusTransferenciaPix.CONCLUIDA);
+                valor, descricao, agora, null, agora, null, StatusTransferenciaPix.CONCLUIDA, false);
     }
 
     public static TransferenciaPix reconstituir(UUID id, UUID contaOrigemId, UUID contaDestinoId,
@@ -94,13 +97,22 @@ public final class TransferenciaPix extends EntidadeBase {
                                                 String chaveDestinoUtilizada, Dinheiro valor, String origemExterna,
                                                 Instant criadaEm, Instant dataAgendamento, Instant realizadaEm,
                                                 Instant canceladaEm, StatusTransferenciaPix status) {
+        return reconstituir(id, contaOrigemId, contaDestinoId, chaveDestinoUtilizada, valor, origemExterna,
+                criadaEm, dataAgendamento, realizadaEm, canceladaEm, status, false);
+    }
+
+    public static TransferenciaPix reconstituir(UUID id, UUID contaOrigemId, UUID contaDestinoId,
+                                                String chaveDestinoUtilizada, Dinheiro valor, String origemExterna,
+                                                Instant criadaEm, Instant dataAgendamento, Instant realizadaEm,
+                                                Instant canceladaEm, StatusTransferenciaPix status, boolean suspeitaOriginal) {
         return new TransferenciaPix(id, contaOrigemId, contaDestinoId, chaveDestinoUtilizada, valor,
-                origemExterna, criadaEm, dataAgendamento, realizadaEm, canceladaEm, status);
+                origemExterna, criadaEm, dataAgendamento, realizadaEm, canceladaEm, status, suspeitaOriginal);
     }
 
     public synchronized void autorizarComoSuspeita() {
         exigirPendente();
         realizadaEm = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        suspeitaOriginal = true;
         status = StatusTransferenciaPix.SUSPEITA;
     }
 
@@ -116,6 +128,13 @@ public final class TransferenciaPix extends EntidadeBase {
         exigirPendente();
         canceladaEm = Instant.now().truncatedTo(ChronoUnit.MICROS);
         status = StatusTransferenciaPix.CANCELADA;
+    }
+
+    public synchronized void estornar() {
+        if (status != StatusTransferenciaPix.CONCLUIDA && status != StatusTransferenciaPix.SUSPEITA) {
+            throw new IllegalStateException("Somente uma transferência concluída ou suspeita pode ser estornada.");
+        }
+        status = StatusTransferenciaPix.ESTORNADA;
     }
 
     public synchronized void exigirPendenteParaDecisao() { exigirPendente(); }
@@ -161,4 +180,6 @@ public final class TransferenciaPix extends EntidadeBase {
     public Instant getCanceladaEm() { return canceladaEm; }
 
     public StatusTransferenciaPix getStatus() { return status; }
+
+    public boolean foiSuspeita() { return suspeitaOriginal; }
 }

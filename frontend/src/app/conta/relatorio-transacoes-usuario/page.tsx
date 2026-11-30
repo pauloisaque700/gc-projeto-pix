@@ -116,7 +116,7 @@ function RelatorioPix({ dados, sessao, recarregar }: {
               return (
                 <div key={item.id} className="flex justify-between gap-3 border-b border-slate-200 py-4 text-sm">
                   <div>
-                    <p className="font-semibold text-slate-900">{item.status === "PENDENTE" ? (item.dataAgendamento ? "PIX agendado" : "PIX pendente") : item.status === "CANCELADA" ? "PIX cancelado" : item.status === "SUSPEITA" ? "PIX entre suas contas · suspeito" : "PIX entre suas contas"}</p>
+                    <p className="font-semibold text-slate-900">{item.status === "PENDENTE" ? (item.dataAgendamento ? "PIX agendado" : "PIX pendente") : item.status === "CANCELADA" ? "PIX cancelado" : item.status === "ESTORNADA" ? "PIX entre suas contas · estornado" : item.status === "SUSPEITA" ? "PIX entre suas contas · suspeito" : "PIX entre suas contas"}</p>
                     <p className="text-xs text-slate-600">De {rotuloConta(origem)} para {rotuloConta(destino)}</p>
                   </div>
                   <div className="shrink-0 text-right">

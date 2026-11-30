@@ -37,7 +37,7 @@ public class RepositorioTransferenciaPixMysql implements RepositorioTransferenci
                 agendamento == null ? null : linha.getObject("data_agendamento", LocalDateTime.class).toInstant(ZoneOffset.UTC),
                 realizada == null ? null : linha.getObject("realizada_em", LocalDateTime.class).toInstant(ZoneOffset.UTC),
                 cancelada == null ? null : linha.getObject("cancelada_em", LocalDateTime.class).toInstant(ZoneOffset.UTC),
-                StatusTransferenciaPix.valueOf(linha.getString("status")));
+                StatusTransferenciaPix.valueOf(linha.getString("status")), linha.getBoolean("suspeita_original"));
     };
 
     private final JdbcClient jdbc;
@@ -51,10 +51,11 @@ public class RepositorioTransferenciaPixMysql implements RepositorioTransferenci
         UUID origem = transferencia.getContaOrigemId();
         int atualizadas = jdbc.sql("""
                 UPDATE transferencia_pix SET status = :status, data_agendamento = :agendamento,
-                       realizada_em = :realizada, cancelada_em = :cancelada
+                       realizada_em = :realizada, cancelada_em = :cancelada, suspeita_original = :suspeita
                 WHERE id = :id
                 """).param("id", transferencia.getId().toString())
                 .param("status", transferencia.getStatus().name())
+                .param("suspeita", transferencia.foiSuspeita())
                 .param("agendamento", dataHora(transferencia.getDataAgendamento()), Types.TIMESTAMP)
                 .param("realizada", dataHora(transferencia.getRealizadaEm()), Types.TIMESTAMP)
                 .param("cancelada", dataHora(transferencia.getCanceladaEm()), Types.TIMESTAMP)
@@ -64,15 +65,16 @@ public class RepositorioTransferenciaPixMysql implements RepositorioTransferenci
             jdbc.sql("""
                     INSERT INTO transferencia_pix (id, conta_origem_id, conta_destino_id, chave_destino_utilizada,
                                                    valor, status, origem_externa, criada_em, data_agendamento,
-                                                   realizada_em, cancelada_em)
+                                                   realizada_em, cancelada_em, suspeita_original)
                     VALUES (:id, :origem, :destino, :chave, :valor, :status, :origemExterna, :criadaEm,
-                            :agendamento, :realizadaEm, :canceladaEm)
+                            :agendamento, :realizadaEm, :canceladaEm, :suspeita)
                     """).param("id", transferencia.getId().toString())
                     .param("origem", origem == null ? null : origem.toString(), Types.CHAR)
                     .param("destino", transferencia.getContaDestinoId().toString())
                     .param("chave", transferencia.getChaveDestinoUtilizada()).param("valor", transferencia.getValor().valor())
                     .param("origemExterna", transferencia.getOrigemExterna(), Types.LONGVARCHAR)
                     .param("status", transferencia.getStatus().name())
+                    .param("suspeita", transferencia.foiSuspeita())
                     .param("criadaEm", dataHora(transferencia.getCriadaEm()))
                     .param("agendamento", dataHora(transferencia.getDataAgendamento()), Types.TIMESTAMP)
                     .param("realizadaEm", dataHora(transferencia.getRealizadaEm()), Types.TIMESTAMP)
@@ -90,7 +92,7 @@ public class RepositorioTransferenciaPixMysql implements RepositorioTransferenci
     public Optional<TransferenciaPix> buscarPorId(UUID id) {
         return jdbc.sql("""
                 SELECT id, conta_origem_id, conta_destino_id, chave_destino_utilizada, valor, origem_externa,
-                       status, criada_em, data_agendamento, realizada_em, cancelada_em
+                       status, criada_em, data_agendamento, realizada_em, cancelada_em, suspeita_original
                 FROM transferencia_pix WHERE id = :id
                 """).param("id", id.toString()).query(TRANSFERENCIA).optional();
     }
@@ -99,7 +101,7 @@ public class RepositorioTransferenciaPixMysql implements RepositorioTransferenci
     public Optional<TransferenciaPix> buscarPorIdParaAtualizar(UUID id) {
         return jdbc.sql("""
                 SELECT id, conta_origem_id, conta_destino_id, chave_destino_utilizada, valor, origem_externa,
-                       status, criada_em, data_agendamento, realizada_em, cancelada_em
+                       status, criada_em, data_agendamento, realizada_em, cancelada_em, suspeita_original
                 FROM transferencia_pix WHERE id = :id FOR UPDATE
                 """).param("id", id.toString()).query(TRANSFERENCIA).optional();
     }
@@ -108,7 +110,7 @@ public class RepositorioTransferenciaPixMysql implements RepositorioTransferenci
     public List<TransferenciaPix> listarPorConta(UUID contaId) {
         return jdbc.sql("""
                 SELECT id, conta_origem_id, conta_destino_id, chave_destino_utilizada, valor, origem_externa,
-                       status, criada_em, data_agendamento, realizada_em, cancelada_em
+                       status, criada_em, data_agendamento, realizada_em, cancelada_em, suspeita_original
                 FROM transferencia_pix WHERE conta_origem_id = :id OR conta_destino_id = :id
                 ORDER BY COALESCE(realizada_em, cancelada_em, criada_em) DESC, id
                 """).param("id", contaId.toString()).query(TRANSFERENCIA).list();
@@ -127,8 +129,21 @@ public class RepositorioTransferenciaPixMysql implements RepositorioTransferenci
 
     @Override
     public long contarSuspeitasEnviadas(UUID contaOrigemId) {
-        return jdbc.sql("SELECT COUNT(*) FROM transferencia_pix WHERE conta_origem_id = :id AND status = 'SUSPEITA'")
+        return jdbc.sql("SELECT COUNT(*) FROM transferencia_pix WHERE conta_origem_id = :id AND suspeita_original")
                 .param("id", contaOrigemId.toString()).query(Long.class).single();
+    }
+
+    @Override
+    public void registrarEstorno(UUID transferenciaId, Dinheiro valor, Instant processadoEm) {
+        LocalDateTime instante = LocalDateTime.ofInstant(processadoEm, ZoneOffset.UTC);
+        jdbc.sql("""
+                INSERT INTO estorno_pix (id, transferencia_id, valor, status, solicitado_em, processado_em)
+                VALUES (:id, :transferencia, :valor, 'CONCLUIDO', :solicitado, :processado)
+                """).param("id", UUID.randomUUID().toString())
+                .param("transferencia", transferenciaId.toString())
+                .param("valor", valor.valor())
+                .param("solicitado", instante)
+                .param("processado", instante).update();
     }
 
     @Override

@@ -163,6 +163,34 @@ public class ServicoTransferenciaPix {
         }
     }
 
+    public TransferenciaPix estornar(UUID transferenciaId, UUID contaOrigemId) {
+        TransferenciaPix transferencia = repositorioTransferencia.buscarPorIdParaAtualizar(transferenciaId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Transferência PIX não encontrada."));
+        synchronized (transferencia) {
+            if (!contaOrigemId.equals(transferencia.getContaOrigemId())) {
+                throw new RegraDeNegocioException("Somente quem enviou o PIX pode solicitar o estorno.");
+            }
+            if (transferencia.getStatus() != StatusTransferenciaPix.CONCLUIDA
+                    && transferencia.getStatus() != StatusTransferenciaPix.SUSPEITA) {
+                throw new RegraDeNegocioException(
+                        "Somente transferências concluídas ou suspeitas podem ser estornadas.");
+            }
+            return movimentar(transferencia.getContaOrigemId(), transferencia.getContaDestinoId(), (origem, destino) -> {
+                if (!destino.temSaldoSuficiente(transferencia.getValor())) {
+                    throw new RegraDeNegocioException("Saldo insuficiente na conta de destino para estorno.");
+                }
+                destino.debitarEstorno(transferencia.getValor());
+                repositorioConta.salvarSaldo(destino);
+                origem.creditarEstorno(transferencia.getValor());
+                repositorioConta.salvarSaldo(origem);
+                transferencia.estornar();
+                TransferenciaPix salva = repositorioTransferencia.salvar(transferencia);
+                repositorioTransferencia.registrarEstorno(salva.getId(), salva.getValor(), Instant.now());
+                return salva;
+            });
+        }
+    }
+
     private void validarLimiteESaldo(ContaBancaria origem, Dinheiro valor) {
         var dia = java.time.Instant.now().atZone(FUSO_OPERACIONAL).toLocalDate();
         Dinheiro totalDebitado = repositorioTransferencia.totalDebitado(origem.getId(),

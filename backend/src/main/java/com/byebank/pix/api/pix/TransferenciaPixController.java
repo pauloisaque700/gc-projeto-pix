@@ -66,6 +66,12 @@ public class TransferenciaPixController {
         return TransferenciaPixResponse.de(servicoTransferencia.executarAgendada(id, request.contaOrigemId()));
     }
 
+    @PostMapping("/pix/transferencias/{id}/estornar")
+    public TransferenciaPixResponse estornar(@PathVariable UUID id,
+            @Valid @RequestBody EstornarTransferenciaPixRequest request) {
+        return TransferenciaPixResponse.de(servicoTransferencia.estornar(id, request.contaOrigemId()));
+    }
+
     @GetMapping("/contas/{contaId}/extrato-pix")
     public List<TransferenciaPixResponse> listarExtrato(@PathVariable UUID contaId) {
         return servicoTransferencia.listarExtrato(contaId).stream().map(TransferenciaPixResponse::de).toList();

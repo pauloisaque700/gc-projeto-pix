@@ -295,6 +295,13 @@ export function executarTransferenciaAgendada(id: string, contaOrigemId: string)
   });
 }
 
+export function estornarTransferenciaPix(id: string, contaOrigemId: string) {
+  return request<TransferenciaPix>(`/api/pix/transferencias/${encodeURIComponent(id)}/estornar`, {
+    method: "POST",
+    body: JSON.stringify({ contaOrigemId }),
+  });
+}
+
 export function listarExtratoPix(contaId: string) {
   return request<TransferenciaPix[]>(`/api/contas/${contaId}/extrato-pix`, { cache: "no-store" });
 }
