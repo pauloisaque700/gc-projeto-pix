@@ -6,8 +6,8 @@ Aplicação full-stack simulando operações do PIX, desenvolvida para a discipl
 
 - **Backend:** Java 21, Spring Boot 4, Maven (porta `8080`)
 - **Frontend:** Next.js 16, TypeScript, Tailwind CSS (porta `3000`)
-- **Banco:** MySQL 8.4
-- **Infraestrutura e CI/CD:** Docker, Docker Compose, Terraform e GitHub Actions
+- **Banco de dados:** MySQL 8.4
+- **Infraestrutura e CI/CD:** Docker, Docker Compose e GitHub Actions
 
 ## Como rodar localmente
 
@@ -39,22 +39,6 @@ No phpMyAdmin, informe o servidor `mysql`, a porta `3306` e o banco `byebank_db`
 Use `docker compose ps` para conferir os serviços, `docker compose restart backend` para reiniciar só a API e `docker compose stop` para parar os containers. `docker compose down` também remove os containers e a rede, mantendo o volume. A opção `down -v` apaga os dados do MySQL.
 
 O cadastro pela interface cria uma sessão local no navegador. O projeto ainda não autentica por e-mail e senha. Para executar sem MySQL, consulte o perfil `memoria` no [README do backend](backend/README.md). Para rodar o Next.js fora do Docker, consulte o [README do frontend](frontend/README.md).
-
-### Usando Terraform (IaC)
-
-O Terraform usa o Docker local. As portas padrão são as mesmas do Compose, então escolha um dos dois para executar o projeto. Com o Docker ativo e o Terraform instalado, rode na raiz.
-
-```bash
-docker compose build backend frontend
-terraform -chdir=infra init
-terraform -chdir=infra workspace select -or-create local
-terraform -chdir=infra validate
-terraform -chdir=infra plan
-```
-
-O plano usa as imagens `pix-backend:local` e `pix-frontend:local`, prepara a imagem MySQL e prevê a criação da rede, do volume e dos três containers. Após revisar o plano, use `terraform -chdir=infra apply` para provisionar. O workspace `local` separa o novo estado dos arquivos de estado antigos. Se trocar as tags da compilação, ajuste `backend_image` e `frontend_image` no Terraform para os mesmos nomes.
-
-O volume do MySQL desse ambiente é gerenciado pelo Terraform. Um `terraform destroy` pode apagar esse volume e seus dados.
 
 ## Fluxo de Git e CI/CD
 
