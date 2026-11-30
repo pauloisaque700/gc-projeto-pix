@@ -44,6 +44,7 @@ class ServicoTransferenciaPixTest {
     private static final String CHAVE_ORIGEM = "origem@exemplo.com";
     private static final String CHAVE_DESTINO = "destino@exemplo.com";
 
+    private RepositorioUsuarioEmMemoria repositorioUsuario;
     private RepositorioContaBancariaEmMemoria repositorioConta;
     private RepositorioChavePixEmMemoria repositorioChave;
     private RepositorioTransferenciaPixEmMemoria repositorioTransferencia;
@@ -53,7 +54,7 @@ class ServicoTransferenciaPixTest {
 
     @BeforeEach
     void preparar() {
-        RepositorioUsuarioEmMemoria repositorioUsuario = new RepositorioUsuarioEmMemoria();
+        repositorioUsuario = new RepositorioUsuarioEmMemoria();
         repositorioConta = new RepositorioContaBancariaEmMemoria();
         repositorioChave = new RepositorioChavePixEmMemoria();
         repositorioTransferencia = new RepositorioTransferenciaPixEmMemoria();
@@ -82,7 +83,7 @@ class ServicoTransferenciaPixTest {
         servicoChave.associar(new AssociarChavePixCommand(contaOrigem.getId(), TipoChavePix.EMAIL, CHAVE_ORIGEM));
         servicoChave.associar(new AssociarChavePixCommand(contaDestino.getId(), TipoChavePix.EMAIL, CHAVE_DESTINO));
 
-        servicoTransferencia = new ServicoTransferenciaPix(repositorioConta, repositorioChave, repositorioTransferencia);
+        servicoTransferencia = new ServicoTransferenciaPix(repositorioConta, repositorioChave, repositorioTransferencia, repositorioUsuario);
     }
 
     @Test
@@ -261,7 +262,7 @@ class ServicoTransferenciaPixTest {
             invocacao.callRealMethod();
             throw falha;
         }).when(repositorioConta).salvar(contaDestino);
-        servicoTransferencia = new ServicoTransferenciaPix(repositorioConta, repositorioChave, repositorioTransferencia);
+        servicoTransferencia = new ServicoTransferenciaPix(repositorioConta, repositorioChave, repositorioTransferencia, repositorioUsuario);
         var antes = estadoDasContas();
 
         assertSame(falha, assertThrows(IllegalStateException.class, () -> transferir(CHAVE_DESTINO, "10.00")));
@@ -375,6 +376,34 @@ class ServicoTransferenciaPixTest {
         assertEquals("100.00", saldoDe(contaOrigem));
         assertEquals("0.00", saldoDe(contaDestino));
         assertEquals(1, servicoTransferencia.listarExtrato(contaDestino.getId()).size());
+    }
+
+    @Test
+    void deveRecusarAutorizacaoPendenteSeTitularFoiDesativadoSemAlterarSaldos() {
+        fundearOrigem("25000.00");
+        TransferenciaPix pendente = transferir(CHAVE_DESTINO, "25000.00");
+        var antes = estadoDasContas();
+        repositorioUsuario.desativar(repositorioUsuario.buscarPorId(contaDestino.getUsuarioId()).orElseThrow());
+
+        assertThrows(RegraDeNegocioException.class,
+                () -> servicoTransferencia.decidirPendente(pendente.getId(), contaOrigem.getId(), "CONTINUAR"));
+
+        assertEquals(StatusTransferenciaPix.PENDENTE, pendente.getStatus());
+        assertEquals(antes, estadoDasContas());
+    }
+
+    @Test
+    void deveRecusarExecucaoAgendadaSeTitularFoiDesativadoSemAlterarSaldos() {
+        fundearOrigem("100.00");
+        TransferenciaPix agendada = agendar(CHAVE_DESTINO, "30.00");
+        var antes = estadoDasContas();
+        repositorioUsuario.desativar(repositorioUsuario.buscarPorId(contaOrigem.getUsuarioId()).orElseThrow());
+
+        assertThrows(RegraDeNegocioException.class,
+                () -> servicoTransferencia.executarAgendada(agendada.getId(), contaOrigem.getId()));
+
+        assertEquals(StatusTransferenciaPix.PENDENTE, agendada.getStatus());
+        assertEquals(antes, estadoDasContas());
     }
 
     @Test
@@ -632,7 +661,7 @@ class ServicoTransferenciaPixTest {
             invocacao.callRealMethod();
             throw falha;
         }).when(repositorioTransferencia).salvar(any(TransferenciaPix.class));
-        servicoTransferencia = new ServicoTransferenciaPix(repositorioConta, repositorioChave, repositorioTransferencia);
+        servicoTransferencia = new ServicoTransferenciaPix(repositorioConta, repositorioChave, repositorioTransferencia, repositorioUsuario);
     }
 
     private void conferirApenasUmEnvioConcorrente(String mensagem) throws Exception {

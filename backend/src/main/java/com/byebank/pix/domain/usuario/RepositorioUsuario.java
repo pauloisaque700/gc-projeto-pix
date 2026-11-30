@@ -12,7 +12,11 @@ public interface RepositorioUsuario {
 
     Optional<Usuario> buscarPorId(UUID id);
 
+    default Optional<StatusUsuario> buscarStatusParaPix(UUID id) {
+        return buscarPorId(id).map(Usuario::getStatus);
+    }
+
     boolean existePorDocumento(Documento documento);
 
-    void remover(Usuario usuario);
+    void desativar(Usuario usuario);
 }

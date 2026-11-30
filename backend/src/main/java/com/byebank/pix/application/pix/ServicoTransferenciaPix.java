@@ -12,6 +12,8 @@ import com.byebank.pix.domain.pix.RepositorioChavePix;
 import com.byebank.pix.domain.pix.RepositorioTransferenciaPix;
 import com.byebank.pix.domain.pix.StatusTransferenciaPix;
 import com.byebank.pix.domain.pix.TransferenciaPix;
+import com.byebank.pix.domain.usuario.RepositorioUsuario;
+import com.byebank.pix.domain.usuario.StatusUsuario;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
@@ -31,13 +33,16 @@ public class ServicoTransferenciaPix {
     private final RepositorioContaBancaria repositorioConta;
     private final RepositorioChavePix repositorioChave;
     private final RepositorioTransferenciaPix repositorioTransferencia;
+    private final RepositorioUsuario repositorioUsuario;
 
     public ServicoTransferenciaPix(RepositorioContaBancaria repositorioConta,
                                     RepositorioChavePix repositorioChave,
-                                    RepositorioTransferenciaPix repositorioTransferencia) {
+                                    RepositorioTransferenciaPix repositorioTransferencia,
+                                    RepositorioUsuario repositorioUsuario) {
         this.repositorioConta = repositorioConta;
         this.repositorioChave = repositorioChave;
         this.repositorioTransferencia = repositorioTransferencia;
+        this.repositorioUsuario = repositorioUsuario;
     }
 
     /** Transfere um valor entre duas contas do próprio banco, localizando o destino pela chave PIX informada. */
@@ -57,6 +62,8 @@ public class ServicoTransferenciaPix {
                 confirmarChaveDestino(chaveDestino);
                 origem.garantirContaAtiva();
                 destino.garantirContaAtiva();
+                validarTitularAtivo(origem);
+                validarTitularAtivo(destino);
                 return registrar(TransferenciaPix.registrarAgendada(
                         origem.getId(), destino.getId(), chaveDestino.getValor(), valor, comando.dataAgendamento()));
             });
@@ -69,6 +76,8 @@ public class ServicoTransferenciaPix {
                     origem.getId(), destino.getId(), chaveDestino.getValor(), valor);
             origem.garantirContaAtiva();
             destino.garantirContaAtiva();
+            validarTitularAtivo(origem);
+            validarTitularAtivo(destino);
             if (valor.valor().compareTo(LIMITE_PARA_ANALISE.valor()) > 0) {
                 if (!origem.temSaldoSuficiente(valor)) {
                     throw new RegraDeNegocioException("Saldo insuficiente para realizar a transferência.");
@@ -107,6 +116,8 @@ public class ServicoTransferenciaPix {
                 transferencia.exigirPendenteParaDecisao();
                 origem.garantirContaAtiva();
                 destino.garantirContaAtiva();
+                validarTitularAtivo(origem);
+                validarTitularAtivo(destino);
                 validarLimiteESaldo(origem, transferencia.getValor());
                 confirmarChaveDaTransferencia(transferencia);
                 origem.debitar(transferencia.getValor());
@@ -141,6 +152,8 @@ public class ServicoTransferenciaPix {
                     transferencia.cancelar();
                     return repositorioTransferencia.salvar(transferencia);
                 }
+                validarTitularAtivo(origem);
+                validarTitularAtivo(destino);
                 validarLimiteESaldo(origem, transferencia.getValor());
                 confirmarChaveDaTransferencia(transferencia);
                 origem.debitar(transferencia.getValor());
@@ -220,6 +233,7 @@ public class ServicoTransferenciaPix {
         return movimentar(null, chaveDestino.getContaId(), (origem, destino) -> {
             buscarContaOuFalhar(destino.getId());
             confirmarChaveDestino(chaveDestino);
+            validarTitularAtivo(destino);
             destino.creditar(valor);
             repositorioConta.salvarSaldo(destino);
             return registrar(TransferenciaPix.registrarRecebimentoExterno(
@@ -282,6 +296,14 @@ public class ServicoTransferenciaPix {
     private ContaBancaria buscarContaOuFalhar(UUID contaId) {
         return repositorioConta.buscarPorId(contaId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Conta bancária não encontrada."));
+    }
+
+    private void validarTitularAtivo(ContaBancaria conta) {
+        StatusUsuario status = repositorioUsuario.buscarStatusParaPix(conta.getUsuarioId())
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário titular da conta não encontrado."));
+        if (status != StatusUsuario.ATIVO) {
+            throw new RegraDeNegocioException("O titular da conta está inativo.");
+        }
     }
 
     private Dinheiro converterValor(BigDecimal valor) {

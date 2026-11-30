@@ -60,7 +60,7 @@ class ServicoContaBancariaTest {
                 repositorioConta, repositorioUsuario, repositorioChave, repositorioTransferencia
         );
         servicoChave = new ServicoChavePix(repositorioChave, repositorioConta, repositorioUsuario);
-        servicoTransferencia = new ServicoTransferenciaPix(repositorioConta, repositorioChave, repositorioTransferencia);
+        servicoTransferencia = new ServicoTransferenciaPix(repositorioConta, repositorioChave, repositorioTransferencia, repositorioUsuario);
     }
 
     @Test

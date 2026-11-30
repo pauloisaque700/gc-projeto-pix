@@ -100,6 +100,13 @@ export function associarChavePix(dados: ValidarChavePixRequest & { contaId: stri
   });
 }
 
+export function atualizarChavePix(id: string, dados: { tipo: TipoChavePix; valor: string }) {
+  return request<ChavePixResponse>(`/api/chaves-pix/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify(dados),
+  });
+}
+
 export function gerarChavePixAleatoria(contaId: string) {
   return request<ChavePixResponse>("/api/chaves-pix/aleatoria", {
     method: "POST",
@@ -126,6 +133,7 @@ export interface UsuarioResponse {
   telefone: string;
   criadoEm: string;
   atualizadoEm: string;
+  status: "ATIVO" | "INATIVO";
 }
 
 export interface CriarUsuarioRequest {
@@ -151,6 +159,14 @@ export function criarUsuario(dados: CriarUsuarioRequest) {
 
 export function buscarUsuario(id: string) {
   return request<UsuarioResponse>(`/api/usuarios/${id}`, { cache: "no-store" });
+}
+
+export function entrarNaSessaoLocal(id: string) {
+  return request<UsuarioResponse>(`/api/usuarios/${encodeURIComponent(id)}/sessao-local`, { method: "POST" });
+}
+
+export function desativarUsuario(id: string) {
+  return request<void>(`/api/usuarios/${encodeURIComponent(id)}/desativar`, { method: "PATCH" });
 }
 
 export function atualizarUsuario(id: string, dados: AtualizarUsuarioRequest) {

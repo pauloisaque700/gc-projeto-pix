@@ -1,9 +1,40 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
 import { User } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
 import Tela from "../../../components/Tela";
+import { entrarNaSessaoLocal } from "../../../lib/api";
+import { obterSessaoLocal, salvarUsuarioLogado } from "../../../lib/session";
 
 export default function Login() {
+  const router = useRouter();
+  const [id, setId] = useState("");
+  const [entrando, setEntrando] = useState(false);
+  const [erro, setErro] = useState("");
+
+  async function entrar(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (entrando) return;
+    const sessao = obterSessaoLocal();
+    setErro("");
+    setEntrando(true);
+    try {
+      const usuario = await entrarNaSessaoLocal(id.trim());
+      if (obterSessaoLocal() !== sessao) return;
+      salvarUsuarioLogado(usuario.id);
+      router.replace("/tela-principal");
+    } catch (error) {
+      if (obterSessaoLocal() === sessao) {
+        setErro(error instanceof Error ? error.message : "Não foi possível entrar.");
+      }
+    } finally {
+      setEntrando(false);
+    }
+  }
+
   return (
     <Tela>
       <div className="flex min-h-screen w-full flex-1 flex-col px-6 py-10">
@@ -14,8 +45,19 @@ export default function Login() {
             <User className="h-20 w-20 text-slate-500" />
           </div>
         </div>
-        <Link href="/login/cadastrar-usuario"
-          className="mt-10 rounded-xl bg-[#4F46E5] py-4 text-center text-sm font-semibold text-white hover:bg-[#4338CA]">
+        <form onSubmit={entrar} className="mt-10 flex flex-col gap-3">
+          <label htmlFor="id-usuario" className="text-sm font-semibold text-slate-700">ID do usuário</label>
+          <input id="id-usuario" required value={id} onChange={(event) => setId(event.target.value)}
+            aria-describedby="ajuda-login"
+            className="rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-800" />
+          <p id="ajuda-login" className="text-xs text-slate-600">Use o ID mostrado no perfil para entrar na demonstração.</p>
+          {erro && <p role="alert" className="text-sm text-red-600">{erro}</p>}
+          <button type="submit" disabled={entrando || !id.trim()}
+            className="rounded-xl bg-[#4F46E5] py-4 text-sm font-semibold text-white hover:bg-[#4338CA] disabled:opacity-60">
+            {entrando ? "Entrando..." : "Entrar na demonstração"}
+          </button>
+        </form>
+        <Link href="/login/cadastrar-usuario" className="mt-5 text-center text-sm font-semibold text-indigo-700">
           Criar conta
         </Link>
       </div>

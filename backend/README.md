@@ -34,7 +34,7 @@ Prepare um banco de teste vazio com `init.sql`. Defina `BYEBANK_TEST_MYSQL_URL`,
 
 ## Identidade e autorização
 
-O sistema não tem login real com JWT ou sessão no backend. O frontend salva o ID do usuário no `localStorage` para simular a sessão. Isso é uma limitação conhecida do trabalho acadêmico.
+O sistema usa o ID do usuário no `localStorage` para simular a sessão. O acesso de demonstração consulta o status do usuário e só aceita cadastros ativos. O botão do perfil e `DELETE /api/usuarios/{id}` marcam o usuário como `INATIVO` e mantêm as contas, chaves, transferências e logs já registrados. Para bancos existentes, aplique uma vez a [migração de status do usuário](../db/migrations/003_usuarios_inativos.sql).
 
 ## API de usuários
 
@@ -42,8 +42,10 @@ O sistema não tem login real com JWT ou sessão no backend. O frontend salva o 
 | --- | --- | --- |
 | `POST` | `/api/usuarios` | Cadastra um usuário. |
 | `GET` | `/api/usuarios/{id}` | Consulta um usuário. |
+| `POST` | `/api/usuarios/{id}/sessao-local` | Valida o acesso do usuário ativo à demonstração. |
+| `PATCH` | `/api/usuarios/{id}/desativar` | Marca o usuário como inativo. |
 | `PUT` | `/api/usuarios/{id}` | Atualiza nome, e-mail e telefone. |
-| `DELETE` | `/api/usuarios/{id}` | Remove um usuário. |
+| `DELETE` | `/api/usuarios/{id}` | Desativa o usuário da mesma forma que o `PATCH /desativar`. |
 
 Exemplo de cadastro:
 
@@ -87,22 +89,23 @@ No perfil `memoria`, erros durante o PIX restauram os saldos e removem o registr
 
 No perfil `mysql`, débito, crédito e registro do PIX fazem parte da mesma transação. O MySQL bloqueia as contas com `SELECT ... FOR UPDATE` em ordem de UUID. A transação usa `READ COMMITTED` para conferir o saldo e o total do dia após obter os bloqueios. Se alguma etapa falhar, a transação desfaz a operação inteira.
 
-O extrato lê as transações em que a conta aparece como origem ou destino. Chaves suspensas continuam guardadas e ficam indisponíveis para receber PIX. Edição e desbloqueio de chaves seguem sem rotas na API atual.
+O extrato lê as transações em que a conta aparece como origem ou destino. Chaves suspensas continuam guardadas e ficam indisponíveis para receber PIX.
 
 ### Análise de transações de alto valor
 
-Transferências entre contas ByeBank acima de `R$ 20.000,00` são registradas como `PENDENTE`, sem movimentar o saldo. O remetente pode decidir em `PATCH /api/pix/transferencias/{id}/decisao`, enviando `contaOrigemId` e `decisao` (`CANCELAR` ou `CONTINUAR`). Cancelar mantém os saldos; continuar revalida as contas, a chave, o saldo e o limite diário, efetiva a transferência e grava o status `SUSPEITA`. A partir da terceira transferência suspeita enviada, a conta de origem é bloqueada. Contas bloqueadas não enviam nem recebem PIX.
+Transferências entre contas ByeBank acima de `R$ 20.000,00` são registradas como `PENDENTE`, sem movimentar o saldo. O remetente pode decidir em `PATCH /api/pix/transferencias/{id}/decisao`, enviando `contaOrigemId` e `decisao` (`CANCELAR` ou `CONTINUAR`). Cancelar mantém os saldos; continuar revalida as contas, os titulares ativos, a chave, o saldo e o limite diário, efetiva a transferência e grava o status `SUSPEITA`. PIX agendados também revalidam os titulares antes de executar. A partir da terceira transferência suspeita enviada, a conta de origem é bloqueada. Contas bloqueadas não enviam nem recebem PIX.
 
 O status e os instantes de solicitação, realização e cancelamento aparecem no extrato e no detalhe da transação. Em bancos criados antes desta alteração, aplique uma vez [`db/migrations/001_transacoes_suspeitas.sql`](../db/migrations/001_transacoes_suspeitas.sql); bancos novos recebem a restrição atualizada pelo `init.sql`.
 
 Antes de atualizar um banco existente para esta versão, aplique também a migração [`002_preserva_suspeita_pix.sql`](../db/migrations/002_preserva_suspeita_pix.sql) uma vez. Ela marca as transferências que já estavam como `SUSPEITA` para que continuem contando depois do estorno. Bancos novos já recebem a coluna pelo `init.sql`.
+
+O extrato mantém os PIX já registrados após a desativação de um usuário. Novos envios e recebimentos PIX são recusados com `422` quando o titular está inativo, incluindo recebimento externo; a mesma validação é feita ao autorizar ou executar PIX pendentes. Chaves suspensas continuam guardadas e ficam indisponíveis para receber PIX. Use `PUT /api/chaves-pix/{id}` com `tipo` e `valor` para editar uma chave mantendo o mesmo ID e a mesma conta.
 
 ## Cascade de remoção
 
 ### Comportamento em memória
 
 - `DELETE /api/contas/{id}` remove as transferências PIX associadas, depois as chaves PIX e a conta.
-- `DELETE /api/usuarios/{id}` remove as contas do usuário da mesma forma e, por fim, o cadastro.
 - A remoção não estorna valores: o PIX removido some do extrato da outra conta, mas o saldo dela permanece igual.
 
 ### Política no esquema MySQL
@@ -113,10 +116,10 @@ Ao encerrar uma conta, o banco suspende suas chaves PIX ativas. O esquema bloque
 
 ### Comportamento atual da API
 
-Os endpoints `DELETE` removem os registros fisicamente. No perfil `mysql`, uma conta com transferências registradas fica protegida contra exclusão. Se houver histórico de PIX ou outra chave estrangeira impedir a remoção, a API devolve `422` e desfaz as exclusões da mesma operação. O encerramento lógico ainda não faz parte do fluxo da API.
+No perfil `mysql`, uma conta bancária com transferências registradas fica protegida contra exclusão. Se houver histórico de PIX ou outra chave estrangeira impedir a remoção da conta bancária, a API devolve `422` e desfaz as exclusões da mesma operação.
 
 - `DELETE /api/contas/{id}` remove as chaves e depois a conta. Em `memoria`, também remove as transferências associadas antes da conta.
-- `DELETE /api/usuarios/{id}` remove as contas do usuário e depois o cadastro. Uma remoção bem-sucedida retorna `204`.
+- `DELETE /api/usuarios/{id}` e `PATCH /api/usuarios/{id}/desativar` retornam `204` e mantêm os dados em ambos os perfis.
 
 ## Organização
 

@@ -5,10 +5,10 @@ import com.byebank.pix.application.usuario.CadastroUsuarioCommand;
 import com.byebank.pix.application.usuario.ServicoUsuario;
 import com.byebank.pix.domain.usuario.TipoDocumento;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -51,6 +51,17 @@ public class UsuarioController {
         return UsuarioResponse.de(servicoUsuario.buscarPorId(id));
     }
 
+    @PostMapping("/{id}/sessao-local")
+    public UsuarioResponse validarSessaoLocal(@PathVariable UUID id) {
+        return UsuarioResponse.de(servicoUsuario.validarSessaoLocal(id));
+    }
+
+    @PatchMapping("/{id}/desativar")
+    public ResponseEntity<Void> desativar(@PathVariable UUID id) {
+        servicoUsuario.desativar(id);
+        return ResponseEntity.noContent().build();
+    }
+
     @PutMapping("/{id}")
     public UsuarioResponse atualizar(@PathVariable UUID id, @Valid @RequestBody AtualizarUsuarioRequest request) {
         return UsuarioResponse.de(servicoUsuario.atualizar(id, new AtualizacaoUsuarioCommand(
@@ -61,8 +72,7 @@ public class UsuarioController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> remover(@PathVariable UUID id) {
-        servicoUsuario.remover(id);
-        return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
+    public ResponseEntity<Void> desativarViaDelete(@PathVariable UUID id) {
+        return desativar(id);
     }
 }
