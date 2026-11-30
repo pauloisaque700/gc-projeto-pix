@@ -119,7 +119,7 @@ export default function MinhasContasBancarias() {
                   {/* Botões Internos do Card */}
                   <div className="flex flex-col gap-2.5 pt-1">
                     <BotaoGrande
-                      text="Acessar conta"
+                      text="Extrato completo"
                       bgClass="bg-[#EEF2FF] hover:bg-[#E0E7FF]"
                       textClass="text-[#4F46E5] font-semibold text-sm"
                       widthClass="w-full"

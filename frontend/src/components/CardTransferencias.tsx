@@ -1,15 +1,20 @@
-import React from 'react';
-import { ArrowUpRight, ArrowDownLeft } from 'lucide-react';
+import { ArrowUpRight, ArrowDownLeft, MapPin } from 'lucide-react';
+import type { TransferenciaPix } from '../lib/api';
+import { rotuloStatusPix } from '../lib/pix';
+import StatusPixBadge from './StatusPixBadge';
 
 // Tipagem das propriedades para personalização completa
 interface CardTransferenciasProps {
   title: string;          // Ex: "PIX enviado"
-  description: string;    // Ex: "Maria Silva"
+  description: string;    // Ex: "Maria Silva" ou a chave PIX
   amount: number;         // Valor numérico (positivo para entrada, negativo para saída)
   date: string;           // Ex: "Hoje", "Ontem" ou "20/08"
+  transferencia: TransferenciaPix;
   type?: 'income' | 'outcome'; // Força a direção se necessário, se não o sinal do amount define
-  status?: string;
+  statusDetail?: string;
+  direction?: string;
   neutral?: boolean;
+  city?: string | null;
 }
 
 export default function CardTransferencias({
@@ -17,12 +22,16 @@ export default function CardTransferencias({
   description,
   amount,
   date,
+  transferencia,
   type,
-  status,
+  statusDetail,
+  direction,
   neutral = false,
+  city,
 }: CardTransferenciasProps) {
   // Define se é uma entrada ou saída com base no valor ou propriedade estrita
   const isNegative = type ? type === 'outcome' : amount < 0;
+  const detalhe = statusDetail && statusDetail !== rotuloStatusPix(transferencia) ? statusDetail : null;
 
   // Formata o valor monetário de forma limpa para o padrão brasileiro
   const formatarValor = (valor: number) => {
@@ -58,10 +67,20 @@ export default function CardTransferencias({
           <span className="text-sm font-black text-slate-900 leading-tight">
             {title}
           </span>
-          {status && <span className="mt-1 w-fit rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">{status}</span>}
+          <span className="mt-1 flex flex-wrap items-center gap-1.5">
+            {direction && <span className="text-[11px] font-bold uppercase tracking-wide text-slate-700">{direction}</span>}
+            <StatusPixBadge transferencia={transferencia} />
+            {detalhe && <span className="text-[11px] font-semibold text-slate-700">{detalhe}</span>}
+          </span>
           <span className="text-xs text-slate-600 font-medium mt-0.5">
             {description}
           </span>
+          {city && (
+            <span className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-slate-600">
+              <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
+              {city}
+            </span>
+          )}
         </div>
       </div>
 

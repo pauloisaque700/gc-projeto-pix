@@ -137,7 +137,9 @@ function RelatorioPix({ dados, sessao, recarregar }: {
                 description={`${rotuloConta(conta)} · ${contraparte}`}
                 amount={valorTransferenciaPix(item, Boolean(destino))}
                 neutral={transferenciaNeutra(item)}
-                status={statusTransferenciaPix(item, Boolean(destino))}
+                transferencia={item}
+                direction={destino ? "Recebido" : "Enviado"}
+                statusDetail={statusTransferenciaPix(item, Boolean(destino))}
                 date={formatarDataPix(dataReferenciaPix(item))}
               />
             );

@@ -7,6 +7,7 @@ import Tela from "../../../components/Tela";
 import SmartphoneHeader from "../../../components/SmartphoneHeader";
 import CardTransferencias from "../../../components/CardTransferencias";
 import { dataReferenciaPix, formatarDataPix, linkDetalhesPix, rotuloConta, statusTransferenciaPix, tituloTransferenciaPix, transferenciaNeutra, valorTransferenciaPix } from "../../../lib/pix";
+import { obterLocalizacaoPix } from "../../../lib/localizacao";
 import { useDadosDaSessao } from "../../../lib/use-dados-da-sessao";
 import { useExtratoPix } from "../../../lib/use-extrato-pix";
 
@@ -40,7 +41,7 @@ function ExtratoDaRota() {
 
   return (
     <Tela>
-      <SmartphoneHeader title="Transações da Conta" backToUrl="/tela-principal" />
+      <SmartphoneHeader title="Extrato completo" backToUrl="/conta/minhas-contas-bancarias" />
       {!dados && !erroSessao && <p role="status">Carregando suas contas...</p>}
       {erroSessao && (
         <>
@@ -76,15 +77,21 @@ function ExtratoDaRota() {
           <section className="flex flex-col gap-1">
             {itens?.map((item) => {
               const recebido = item.contaDestinoId === conta.id;
+              const contraparte = item.origemExterna
+                ? `Origem externa: ${item.origemExterna}`
+                : `Chave PIX: ${item.chaveDestinoUtilizada}`;
               return (
                 <Link key={item.id} href={linkDetalhesPix(item.id, conta.id)}>
                   <CardTransferencias
                     title={tituloTransferenciaPix(item, recebido)}
-                    description={item.origemExterna ?? item.chaveDestinoUtilizada}
+                    description={contraparte}
                     amount={valorTransferenciaPix(item, recebido)}
                     neutral={transferenciaNeutra(item)}
-                    status={statusTransferenciaPix(item, recebido)}
+                    transferencia={item}
+                    direction={recebido ? "Recebido" : "Enviado"}
+                    statusDetail={statusTransferenciaPix(item, recebido)}
                     date={formatarDataPix(dataReferenciaPix(item))}
+                    city={obterLocalizacaoPix(item.id)}
                   />
                 </Link>
               );

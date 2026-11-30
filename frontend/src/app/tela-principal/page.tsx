@@ -18,7 +18,8 @@ import {
 } from "lucide-react"
 import Tela from "../../components/Tela"
 import Card from "../../components/Card"
-import { dataReferenciaPix, formatarDataPix, formatarMoeda, linkDetalhesPix, tituloTransferenciaPix, transferenciaNeutra, valorTransferenciaPix } from "../../lib/pix"
+import StatusPixBadge from "../../components/StatusPixBadge"
+import { dataReferenciaPix, formatarDiaPix, formatarMoeda, linkDetalhesPix, tituloTransferenciaPix, transferenciaNeutra, valorTransferenciaPix } from "../../lib/pix"
 import { useDadosDaSessao } from "../../lib/use-dados-da-sessao"
 import { useExtratoPix } from "../../lib/use-extrato-pix"
 
@@ -150,11 +151,11 @@ export default function Inicio() {
         <div className="mt-10">
           <div className="flex items-center justify-between mb-5">
             <h2 className="text-2xl font-bold text-slate-900">
-              Últimas transações
+              PIX recentes
             </h2>
             {conta && (
-              <Link href={`/conta/historico-transacoes?contaId=${encodeURIComponent(conta.id)}`} className="text-lg font-bold text-[#4F46E5]">
-                Ver tudo
+              <Link href={`/conta/historico-transacoes?contaId=${encodeURIComponent(conta.id)}`} className="text-sm font-bold text-[#4F46E5]">
+                Extrato completo
               </Link>
             )}
           </div>
@@ -176,7 +177,11 @@ export default function Inicio() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <span className="block font-bold text-slate-900">{tituloTransferenciaPix(item, recebido)}</span>
-                  <span className="text-sm text-slate-500">{formatarDataPix(dataReferenciaPix(item))}</span>
+                  <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-bold uppercase tracking-wide text-slate-700">{recebido ? "Recebido" : "Enviado"}</span>
+                    <StatusPixBadge transferencia={item} />
+                  </span>
+                  <span className="text-sm text-slate-500">{formatarDiaPix(dataReferenciaPix(item))}</span>
                 </div>
                 <span className={`font-semibold ${transferenciaNeutra(item) ? "text-slate-700" : ""}`}>{formatarMoeda(valorTransferenciaPix(item, recebido))}</span>
               </Link>

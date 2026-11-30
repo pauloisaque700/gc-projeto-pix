@@ -3,13 +3,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { MapPin } from "lucide-react";
 import Tela from "../../../components/Tela";
 import SmartphoneHeader from "../../../components/SmartphoneHeader";
 import Card from "../../../components/Card";
 import BotaoGrande from "../../../components/BotaoGrande";
+import Input from "../../../components/Input";
 import { ApiError, buscarConta, resolverChavePix, transferirPix, type ChavePixResolvida, type Conta } from "../../../lib/api";
 import { formatarDataPix, formatarMoeda, limparRascunhoPix, obterRascunhoPix, rotuloConta, salvarRascunhoPix, type RascunhoPix } from "../../../lib/pix";
 import { obterSessaoLocal, type SessaoLocal } from "../../../lib/session";
+import { salvarLocalizacaoPix } from "../../../lib/localizacao";
+import { registrarNotificacaoPix } from "../../../lib/notificacoes";
 import { useDadosDaSessao } from "../../../lib/use-dados-da-sessao";
 
 interface Confirmacao {
@@ -66,6 +70,7 @@ function ConfirmacaoPix({ sessao, usuarioId, erroSessao, recarregar }: {
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [resultadoIncerto, setResultadoIncerto] = useState(false);
+  const [cidade, setCidade] = useState("Quixadá - CE");
   const envioOcupado = useRef(false);
   const confirmacaoAtiva = useRef(false);
 
@@ -141,6 +146,8 @@ function ConfirmacaoPix({ sessao, usuarioId, erroSessao, recarregar }: {
         dataAgendamento: rascunho.dataAgendamento ?? null,
       });
       if (!confirmacaoContinuaNaSessao()) return;
+      salvarLocalizacaoPix(transferencia.id, cidade);
+      registrarNotificacaoPix(atual.origem.usuarioId, transferencia);
       concluido = true;
       if (transferencia.status === "PENDENTE") {
         router.replace(`/pix/detalhes-pix?id=${encodeURIComponent(transferencia.id)}&contaId=${encodeURIComponent(atual.origem.id)}`);
@@ -191,6 +198,18 @@ function ConfirmacaoPix({ sessao, usuarioId, erroSessao, recarregar }: {
                 <div className="flex justify-between gap-4"><dt>Agendado para</dt><dd className="text-right">{formatarDataPix(confirmacao.rascunho.dataAgendamento)}</dd></div>
               )}
             </dl>
+            <div className="flex flex-col gap-1">
+              <Input
+                label="Cidade/UF"
+                placeholder="Ex.: Quixadá - CE"
+                icon={<MapPin className="h-5 w-5" />}
+                value={cidade}
+                onChange={(event) => setCidade(event.target.value)}
+              />
+              <p className="text-xs text-slate-600">
+                Localização simulada para a demonstração. Você pode alterar ou limpar este campo.
+              </p>
+            </div>
           </Card>
         )}
         {erro && <p role="alert" className="text-sm text-red-600">{erro}</p>}

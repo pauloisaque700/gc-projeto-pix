@@ -13,12 +13,15 @@ import {
   type Conta,
   type TransferenciaPix,
 } from "../lib/api";
-import { dataReferenciaPix, formatarDataPix, formatarMoeda, linkDetalhesPix } from "../lib/pix";
+import { dataReferenciaPix, formatarDataPix, formatarMoeda, linkDetalhesPix, rotuloStatusPix, statusTransferenciaPix } from "../lib/pix";
 import { obterSessaoLocal, type SessaoLocal } from "../lib/session";
+import { obterLocalizacaoPix } from "../lib/localizacao";
+import { registrarNotificacaoPix } from "../lib/notificacoes";
 import { useDadosDaSessao, type DadosDaSessao } from "../lib/use-dados-da-sessao";
 import BotaoGrande from "./BotaoGrande";
 import Card from "./Card";
 import SmartphoneHeader from "./SmartphoneHeader";
+import StatusPixBadge from "./StatusPixBadge";
 import Tela from "./Tela";
 
 interface OperacaoPix {
@@ -62,6 +65,7 @@ function Comprovante({ id, contaId, sucesso, sessao, dados, erroSessao, recarreg
   const [executando, setExecutando] = useState(false);
   const [estornando, setEstornando] = useState(false);
   const [bloqueioConfirmado, setBloqueioConfirmado] = useState(false);
+  const [localizacao, setLocalizacao] = useState<string | null>(null);
 
   async function avisarSeContaBloqueada(contaIdAtual: string) {
     try {
@@ -84,6 +88,7 @@ function Comprovante({ id, contaId, sucesso, sessao, dados, erroSessao, recarreg
       );
       if (obterSessaoLocal() === sessao) {
         setOperacao({ ...operacao, transferencia });
+        registrarNotificacaoPix(sessao.usuarioId, transferencia);
         if (decisao === "CONTINUAR") await avisarSeContaBloqueada(operacao.contaId);
       }
     } catch (falha) {
@@ -103,6 +108,7 @@ function Comprovante({ id, contaId, sucesso, sessao, dados, erroSessao, recarreg
       const transferencia = await executarTransferenciaAgendada(operacao.transferencia.id, operacao.contaId);
       if (obterSessaoLocal() === sessao) {
         setOperacao({ ...operacao, transferencia });
+        registrarNotificacaoPix(sessao.usuarioId, transferencia);
         if (transferencia.status === "SUSPEITA") await avisarSeContaBloqueada(operacao.contaId);
       }
     } catch (falha) {
@@ -152,7 +158,10 @@ function Comprovante({ id, contaId, sucesso, sessao, dados, erroSessao, recarreg
         const nomeContraparte = contraparteId
           ? (await buscarConta(contraparteId)).nomeTitular
           : transferencia.origemExterna ?? "Origem externa";
-        if (sessaoValida()) setOperacao({ transferencia, enviado, nomeContraparte, contaId: conta.id });
+        if (sessaoValida()) {
+          setOperacao({ transferencia, enviado, nomeContraparte, contaId: conta.id });
+          setLocalizacao(obterLocalizacaoPix(transferencia.id));
+        }
       } catch (error) {
         if (sessaoValida()) setErro(error instanceof Error ? error.message : "Não foi possível consultar a transferência.");
       }
@@ -176,12 +185,7 @@ function Comprovante({ id, contaId, sucesso, sessao, dados, erroSessao, recarreg
     ? `/conta/historico-transacoes?contaId=${encodeURIComponent(operacao.contaId)}`
     : "/tela-principal";
 
-  const rotuloStatus = pendente
-    ? (agendada ? "Agendado" : "Pendente de autorização")
-    : cancelada ? "Cancelada"
-      : estornada ? "Estornada"
-        : suspeita ? "Suspeita"
-          : "Concluída";
+  const detalheStatus = operacao ? statusTransferenciaPix(operacao.transferencia, !operacao.enviado) : undefined;
 
   return (
     <Tela>
@@ -212,7 +216,21 @@ function Comprovante({ id, contaId, sucesso, sessao, dados, erroSessao, recarreg
                 <div className="flex justify-between gap-4"><dt>Agendado para</dt><dd className="text-right">{formatarDataPix(operacao.transferencia.dataAgendamento)}</dd></div>
               )}
               <div className="flex justify-between gap-4"><dt>ID da transação</dt><dd className="break-all text-right">{operacao.transferencia.id}</dd></div>
-              <div className="flex justify-between gap-4"><dt>Status</dt><dd className="text-right font-semibold">{rotuloStatus}</dd></div>
+              <div className="flex justify-between gap-4">
+                <dt>Status</dt>
+                <dd className="flex flex-col items-end gap-1 text-right">
+                  <StatusPixBadge transferencia={operacao.transferencia} />
+                  {detalheStatus && detalheStatus !== rotuloStatusPix(operacao.transferencia) && (
+                    <span className="text-xs text-slate-600">{detalheStatus}</span>
+                  )}
+                </dd>
+              </div>
+              {localizacao && (
+                <div className="flex justify-between gap-4">
+                  <dt>Localização simulada</dt>
+                  <dd className="text-right font-semibold">{localizacao}</dd>
+                </div>
+              )}
               {cancelada && operacao.transferencia.canceladaEm && <div className="flex justify-between gap-4"><dt>Cancelada em</dt><dd className="text-right">{formatarDataPix(operacao.transferencia.canceladaEm)}</dd></div>}
             </dl>
           </Card>
