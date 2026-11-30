@@ -53,6 +53,7 @@ class ContaBancariaControllerTest {
                         {"usuarioId":"%s","agencia":"0001","tipoConta":"POUPANCA"}
                         """.formatted(usuarioId)))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.tipoConta").value("POUPANCA"))
+                .andExpect(jsonPath("$.saldo").value(100000.00))
                 .andExpect(jsonPath("$.numero").value(matchesPattern("[0-9]{6}")))
                 .andExpect(jsonPath("$.nomeTitular").value("Maria da Silva"));
         mvc.perform(get("/api/contas/{id}", contaId))
@@ -94,14 +95,21 @@ class ContaBancariaControllerTest {
         mvc.perform(patch("/api/contas/{id}/notificacao", contaId).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"canal\":null}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.notificacao").doesNotExist());
-        for (String estado : new String[]{"BLOQUEADA", "ATIVA"}) {
-            mvc.perform(patch("/api/contas/{id}/status", contaId).contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"status\":\"" + estado + "\"}"))
-                    .andExpect(status().isOk()).andExpect(jsonPath("$.status").value(estado));
-            mvc.perform(patch("/api/contas/{id}/status", contaId).contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"status\":\"" + estado + "\"}"))
-                    .andExpect(status().is(422));
-        }
+        mvc.perform(patch("/api/contas/{id}/status", contaId).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"BLOQUEADA\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("BLOQUEADA"));
+        mvc.perform(patch("/api/contas/{id}/status", contaId).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"BLOQUEADA\"}"))
+                .andExpect(status().is(422));
+        mvc.perform(patch("/api/contas/{id}/desbloquear", contaId).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"senha\":\"incorreta\"}"))
+                .andExpect(status().is(422));
+        mvc.perform(patch("/api/contas/{id}/desbloquear", contaId).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"senha\":\"67-67\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ATIVA"));
+        mvc.perform(patch("/api/contas/{id}/desbloquear", contaId).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"senha\":\"67-67\"}"))
+                .andExpect(status().is(422));
         mvc.perform(get("/api/contas/{id}", contaId))
                 .andExpect(jsonPath("$.limiteDiario").value(150.50));
     }
@@ -111,7 +119,7 @@ class ContaBancariaControllerTest {
         for (String[] caso : new String[][]{
                 {"limite-diario", "{}"}, {"limite-diario", "{\"limiteDiario\":-1}"},
                 {"notificacao", "{\"canal\":\"PUSH\"}"}, {"status", "{}"},
-                {"status", "{\"status\":\"INVALIDO\"}"}}) {
+                {"status", "{\"status\":\"INVALIDO\"}"}, {"status", "{\"status\":\"ATIVA\"}"}}) {
             mvc.perform(patch("/api/contas/{id}/" + caso[0], contaId)
                     .contentType(MediaType.APPLICATION_JSON).content(caso[1]))
                     .andExpect(status().isBadRequest());

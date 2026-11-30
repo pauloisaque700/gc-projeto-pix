@@ -84,8 +84,13 @@ public class ContaBancariaController {
     @PatchMapping("/contas/{id}/status")
     public ContaBancariaResponse definirStatus(@PathVariable UUID id,
             @Valid @RequestBody DefinirStatusRequest request) {
-        return responder("BLOQUEADA".equals(request.status())
-                ? servicoConta.bloquear(id) : servicoConta.desbloquear(id));
+        return responder(servicoConta.bloquear(id));
+    }
+
+    @PatchMapping("/contas/{id}/desbloquear")
+    public ContaBancariaResponse desbloquear(@PathVariable UUID id,
+            @Valid @RequestBody DesbloquearContaRequest request) {
+        return responder(servicoConta.desbloquear(id, request.senha()));
     }
 
     private ContaBancariaResponse responder(ContaBancaria conta) {

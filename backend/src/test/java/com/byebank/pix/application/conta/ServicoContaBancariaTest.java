@@ -64,11 +64,11 @@ class ServicoContaBancariaTest {
     }
 
     @Test
-    void deveCadastrarContaComSaldoZero() {
+    void deveCadastrarContaComSaldoInicialDeCemMilReais() {
         ContaBancaria conta = criarConta();
 
         assertEquals(titular.getId(), conta.getUsuarioId());
-        assertEquals("0.00", conta.getSaldo().valor().toPlainString());
+        assertEquals("100000.00", conta.getSaldo().valor().toPlainString());
     }
 
     @Test
@@ -146,7 +146,7 @@ class ServicoContaBancariaTest {
         TransferenciaPix recebimento = servicoTransferencia.receberExterno(
                 new ReceberPixExternoCommand("a@exemplo.com", new BigDecimal("100.00"), "Banco Externo")
         );
-        servicoConta.definirLimiteDiario(contaA.getId(), new BigDecimal("500.00"));
+        servicoConta.definirLimiteDiario(contaA.getId(), new BigDecimal("200000.00"));
         TransferenciaPix enviada = servicoTransferencia.transferir(
                 new TransferirPixCommand(contaA.getId(), "b@exemplo.com", new BigDecimal("40.00"))
         );
@@ -171,7 +171,7 @@ class ServicoContaBancariaTest {
 
         assertEquals(1, repositorioChave.listarPorContaId(conta.getId()).size());
         assertEquals(1, repositorioTransferencia.listarPorConta(conta.getId()).size());
-        assertEquals("25.00", servicoConta.buscarPorId(conta.getId()).getSaldo().valor().toPlainString());
+        assertEquals("100025.00", servicoConta.buscarPorId(conta.getId()).getSaldo().valor().toPlainString());
     }
 
     private ContaBancaria criarConta() {

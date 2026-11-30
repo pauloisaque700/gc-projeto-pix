@@ -73,6 +73,8 @@ class ServicoTransferenciaPixTest {
         repositorioUsuario.salvar(titularDestino);
         contaOrigem = repositorioConta.salvar(ContaBancaria.criar(titularOrigem.getId(), "0001", "123456"));
         contaDestino = repositorioConta.salvar(ContaBancaria.criar(titularDestino.getId(), "0001", "654321"));
+        contaOrigem.debitar(Dinheiro.de(new BigDecimal("100000.00")));
+        contaDestino.debitar(Dinheiro.de(new BigDecimal("100000.00")));
         contaOrigem.definirLimiteDiario(Dinheiro.de(new BigDecimal("1000.00")));
 
         ServicoChavePix servicoChave = new ServicoChavePix(repositorioChave, repositorioConta, repositorioUsuario);

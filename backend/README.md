@@ -79,7 +79,7 @@ Exemplo de criação de conta:
 }
 ```
 
-Cada conta recebe um número aleatório de seis dígitos, único na agência, e inicia com saldo `0.00`. As regras de exclusão variam conforme o perfil. [Cascade de remoção](#cascade-de-remoção)
+Cada conta recebe um número aleatório de seis dígitos, único na agência, e inicia com saldo `100000.00`. As regras de exclusão variam conforme o perfil. [Cascade de remoção](#cascade-de-remoção)
 
 ## Atomicidade do PIX
 

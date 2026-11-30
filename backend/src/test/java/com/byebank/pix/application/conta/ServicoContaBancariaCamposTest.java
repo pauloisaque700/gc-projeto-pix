@@ -53,6 +53,7 @@ class ServicoContaBancariaCamposTest {
         assertEquals(TipoConta.CORRENTE, conta.getTipoConta());
         assertEquals(StatusConta.ATIVA, conta.getStatus());
         assertEquals(new BigDecimal("1000.00"), conta.getLimiteDiario().valor());
+        assertEquals(new BigDecimal("100000.00"), conta.getSaldo().valor());
         assertNull(conta.getNotificacao());
     }
 
@@ -104,7 +105,7 @@ class ServicoContaBancariaCamposTest {
         ContaBancaria conta = criarConta(null);
         servicoConta.bloquear(conta.getId());
 
-        servicoConta.desbloquear(conta.getId());
+        servicoConta.desbloquear(conta.getId(), "67-67");
 
         assertEquals(StatusConta.ATIVA, servicoConta.buscarPorId(conta.getId()).getStatus());
     }
@@ -115,7 +116,7 @@ class ServicoContaBancariaCamposTest {
         servicoConta.bloquear(conta.getId());
 
         assertThrows(IllegalStateException.class, () -> conta.creditar(Dinheiro.de(new BigDecimal("100.00"))));
-        assertEquals(new BigDecimal("0.00"), servicoConta.buscarPorId(conta.getId()).getSaldo().valor());
+        assertEquals(new BigDecimal("100000.00"), servicoConta.buscarPorId(conta.getId()).getSaldo().valor());
     }
 
     private ContaBancaria criarConta(TipoConta tipoConta) {
