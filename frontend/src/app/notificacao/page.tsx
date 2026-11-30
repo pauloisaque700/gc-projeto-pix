@@ -1,24 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Bell } from "lucide-react";
 import Tela from "../../components/Tela";
 import SmartphoneHeader from "../../components/SmartphoneHeader";
 import { formatarDataPix } from "../../lib/pix";
-import { listarNotificacoes, type NotificacaoSimulada } from "../../lib/notificacoes";
+import { listarNotificacoes } from "../../lib/notificacoes";
 import { useDadosDaSessao } from "../../lib/use-dados-da-sessao";
 
 export default function Notificacoes() {
-  const { sessao, dados, erro, recarregar } = useDadosDaSessao();
-  const [notificacoes, setNotificacoes] = useState<NotificacaoSimulada[] | null>(null);
-
-  useEffect(() => {
-    if (!dados) {
-      setNotificacoes(null);
-      return;
-    }
-    setNotificacoes(listarNotificacoes(dados.usuario.id));
-  }, [dados, sessao]);
+  const { dados, erro, recarregar } = useDadosDaSessao();
+  const notificacoes = dados ? listarNotificacoes(dados.usuario.id) : null;
 
   return (
     <Tela>
